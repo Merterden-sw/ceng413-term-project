@@ -84,6 +84,7 @@ function Requirements() {
       const matchesSearch = !normalizedSearch
         || [
           requirement.id,
+          requirement.key,
           requirement.title,
           requirement.description,
           project?.name,
@@ -320,7 +321,7 @@ function Requirements() {
                     <ListChecks size={20} />
                   </div>
                   <div className="entity-copy">
-                    <span className="requirement-id">{requirement.id}</span>
+                    <span className="requirement-id">{requirement.key ?? requirement.id}</span>
                     <h2>{requirement.title}</h2>
                     <p>{requirement.description}</p>
                   </div>
@@ -438,7 +439,7 @@ function Requirements() {
                 <label htmlFor="requirement-id">Requirement ID</label>
                 <input
                   id="requirement-id"
-                  value={editingRequirement?.id ?? 'Generated on save'}
+                  value={editingRequirement?.key ?? editingRequirement?.id ?? 'Generated on save'}
                   readOnly
                   className="readonly-field"
                 />
