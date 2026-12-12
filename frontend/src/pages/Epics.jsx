@@ -5,13 +5,23 @@ import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ManagementToolbar from '../components/ManagementToolbar.jsx'
 import Modal from '../components/Modal.jsx'
+import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/ApiState.jsx'
 import useWorkspaceData from '../data/useWorkspaceData.js'
 
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical']
 const EMPTY_FORM = { title: '', projectId: '', description: '', priority: 'Medium' }
 
 function Epics() {
-  const { projects, epics, addEpic, updateEpic, setEpicStatus } = useWorkspaceData()
+  const {
+    projects,
+    epics,
+    loading,
+    loadError,
+    refreshWorkspaceData,
+    addEpic,
+    updateEpic,
+    setEpicStatus,
+  } = useWorkspaceData()
   const [search, setSearch] = useState('')
   const [projectFilter, setProjectFilter] = useState('all')
   const [priorityFilter, setPriorityFilter] = useState('all')
@@ -21,22 +31,25 @@ function Epics() {
   const [epicToArchive, setEpicToArchive] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
+  const [actionError, setActionError] = useState(null)
+  const [confirmError, setConfirmError] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   const projectById = useMemo(
-    () => new Map(projects.map((project) => [project.id, project])),
+    () => new Map(projects.map((project) => [String(project.id), project])),
     [projects],
   )
   const filteredEpics = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
 
     return epics.filter((epic) => {
-      const project = projectById.get(epic.projectId)
-      const matchesProject = projectFilter === 'all' || epic.projectId === projectFilter
+      const project = projectById.get(String(epic.projectId))
+      const matchesProject = projectFilter === 'all' || String(epic.projectId) === projectFilter
       const matchesPriority = priorityFilter === 'all' || epic.priority === priorityFilter
       const matchesStatus = statusFilter === 'all' || epic.status === statusFilter
       const matchesSearch = !normalizedSearch
-        || [epic.title, epic.description, project?.name, project?.key]
-          .some((value) => value?.toLowerCase().includes(normalizedSearch))
+        || [epic.title, epic.description, project?.name, project?.id]
+          .some((value) => String(value ?? '').toLowerCase().includes(normalizedSearch))
 
       return matchesProject && matchesPriority && matchesStatus && matchesSearch
     })
@@ -44,14 +57,16 @@ function Epics() {
 
   const activeCount = epics.filter((epic) => epic.status === 'active').length
   const archivedCount = epics.length - activeCount
+  const activeProjects = projects.filter((project) => project.status === 'active')
 
   function openCreateModal() {
     setEditingEpic(null)
     setForm({
       ...EMPTY_FORM,
-      projectId: projects.find((project) => project.status === 'active')?.id ?? projects[0]?.id ?? '',
+      projectId: String(activeProjects[0]?.id ?? ''),
     })
     setErrors({})
+    setActionError(null)
     setModalOpen(true)
   }
 
@@ -59,26 +74,30 @@ function Epics() {
     setEditingEpic(epic)
     setForm({
       title: epic.title,
-      projectId: epic.projectId,
+      projectId: String(epic.projectId),
       description: epic.description,
       priority: epic.priority,
     })
     setErrors({})
+    setActionError(null)
     setModalOpen(true)
   }
 
   function closeModal() {
     setModalOpen(false)
     setEditingEpic(null)
+    setActionError(null)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
+    const selectedProject = projectById.get(form.projectId)
     const nextErrors = {}
 
     if (!form.title.trim()) nextErrors.title = 'Enter an epic name.'
-    if (!form.projectId || !projectById.has(form.projectId)) {
-      nextErrors.projectId = 'Select a project for this epic.'
+    if (!selectedProject) nextErrors.projectId = 'Select a project for this epic.'
+    if (!editingEpic && selectedProject?.status !== 'active') {
+      nextErrors.projectId = 'Select an active project.'
     }
     if (!PRIORITIES.includes(form.priority)) nextErrors.priority = 'Select a valid priority.'
 
@@ -87,28 +106,53 @@ function Epics() {
 
     const epic = {
       title: form.title.trim(),
-      projectId: form.projectId,
+      projectId: selectedProject.id,
       description: form.description.trim(),
       priority: form.priority,
     }
 
-    if (editingEpic) {
-      updateEpic(editingEpic.id, epic)
-    } else {
-      addEpic(epic)
-    }
+    setSaving(true)
+    setActionError(null)
+    try {
+      if (editingEpic) {
+        await updateEpic(editingEpic.id, epic)
+      } else {
+        await addEpic(epic)
+      }
 
-    setProjectFilter('all')
-    setPriorityFilter('all')
-    setStatusFilter(editingEpic?.status ?? 'active')
-    setSearch('')
-    closeModal()
+      setProjectFilter('all')
+      setPriorityFilter('all')
+      setStatusFilter(editingEpic?.status ?? 'active')
+      setSearch('')
+      closeModal()
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function archiveEpic() {
+  async function archiveEpic() {
     if (!epicToArchive) return
-    setEpicStatus(epicToArchive.id, 'archived')
-    setEpicToArchive(null)
+    setSaving(true)
+    setConfirmError(null)
+    try {
+      await setEpicStatus(epicToArchive.id, 'archived')
+      setEpicToArchive(null)
+    } catch (error) {
+      setConfirmError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function restoreEpic(epic) {
+    setActionError(null)
+    try {
+      await setEpicStatus(epic.id, 'active')
+    } catch (error) {
+      setActionError(error)
+    }
   }
 
   const toolbarFilters = [
@@ -120,7 +164,7 @@ function Epics() {
       options: [
         { value: 'all', label: 'All projects' },
         ...projects.map((project) => ({
-          value: project.id,
+          value: String(project.id),
           label: `${project.name}${project.status === 'archived' ? ' (Archived)' : ''}`,
         })),
       ],
@@ -148,6 +192,9 @@ function Epics() {
     },
   ]
 
+  if (loading) return <ApiLoadingState message="Loading epics..." />
+  if (loadError) return <ApiErrorState error={loadError} onRetry={refreshWorkspaceData} />
+
   return (
     <div className="management-page">
       <div className="management-page-heading">
@@ -168,11 +215,12 @@ function Epics() {
         createLabel="New epic"
         onCreate={openCreateModal}
       />
+      {actionError && <ApiErrorNotice error={actionError} />}
 
       {filteredEpics.length > 0 ? (
         <section className="entity-list" aria-label="Epics">
           {filteredEpics.map((epic) => {
-            const project = projectById.get(epic.projectId)
+            const project = projectById.get(String(epic.projectId))
 
             return (
               <article className="entity-card epic-entity-card" key={epic.id}>
@@ -192,7 +240,7 @@ function Epics() {
                   </div>
                 </div>
                 <div className="epic-project-cell">
-                  <span className="epic-project-key">{project?.key ?? '—'}</span>
+                  <span className="epic-project-key">ID {project?.id ?? '—'}</span>
                   <span>{project?.name ?? 'Unknown project'}</span>
                   {project?.status === 'archived' && (
                     <span className="archived-project-label">Archived</span>
@@ -218,7 +266,10 @@ function Epics() {
                       type="button"
                       aria-label={`Archive ${epic.title}`}
                       title="Archive epic"
-                      onClick={() => setEpicToArchive(epic)}
+                      onClick={() => {
+                        setEpicToArchive(epic)
+                        setConfirmError(null)
+                      }}
                     >
                       <Archive size={16} />
                     </button>
@@ -228,7 +279,7 @@ function Epics() {
                       type="button"
                       aria-label={`Restore ${epic.title}`}
                       title="Restore epic"
-                      onClick={() => setEpicStatus(epic.id, 'active')}
+                      onClick={() => restoreEpic(epic)}
                     >
                       <ArchiveRestore size={16} />
                     </button>
@@ -282,7 +333,7 @@ function Epics() {
         <Modal
           title={editingEpic ? 'Edit epic' : 'Create an epic'}
           description={editingEpic
-            ? 'Update the epic details and its linked project.'
+            ? 'Update the epic details. Its project cannot be changed after creation.'
             : 'Group related requirements under a project epic.'}
           onClose={closeModal}
         >
@@ -306,13 +357,14 @@ function Epics() {
                 <select
                   id="epic-project"
                   value={form.projectId}
+                  disabled={Boolean(editingEpic)}
                   onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))}
                   aria-invalid={Boolean(errors.projectId)}
                   aria-describedby={errors.projectId ? 'epic-project-error' : undefined}
                 >
                   <option value="">Select a project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
+                  {(editingEpic ? projects : activeProjects).map((project) => (
+                    <option key={project.id} value={String(project.id)}>
                       {project.name}{project.status === 'archived' ? ' (Archived)' : ''}
                     </option>
                   ))}
@@ -343,10 +395,11 @@ function Epics() {
                 placeholder="What outcome does this epic deliver?"
               />
             </div>
+            {actionError && <ApiErrorNotice error={actionError} />}
             <div className="modal-actions">
               <button className="button button--secondary" type="button" onClick={closeModal}>Cancel</button>
-              <button className="button button--primary" type="submit">
-                {editingEpic ? 'Save changes' : 'Create epic'}
+              <button className="button button--primary" type="submit" disabled={saving}>
+                {saving ? 'Saving...' : editingEpic ? 'Save changes' : 'Create epic'}
               </button>
             </div>
           </form>
@@ -356,10 +409,12 @@ function Epics() {
       {epicToArchive && (
         <ConfirmationDialog
           title="Archive epic?"
-          message={`“${epicToArchive.title}” will move to Archived epics. You can restore it later.`}
+          message={`“${epicToArchive.title}” and its active requirements will move to Archived. You can restore them later.`}
           confirmLabel="Archive epic"
           onConfirm={archiveEpic}
           onCancel={() => setEpicToArchive(null)}
+          errorMessage={confirmError}
+          isConfirming={saving}
         />
       )}
     </div>

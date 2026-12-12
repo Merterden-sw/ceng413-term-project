@@ -7,6 +7,8 @@ function ConfirmationDialog({
   confirmLabel = 'Confirm',
   onConfirm,
   onCancel,
+  errorMessage,
+  isConfirming = false,
 }) {
   return (
     <Modal title={title} onClose={onCancel}>
@@ -15,12 +17,13 @@ function ConfirmationDialog({
           <AlertTriangle size={21} />
         </div>
         <p>{message}</p>
+        {errorMessage && <p className="confirmation-error" role="alert">{errorMessage}</p>}
         <div className="modal-actions">
           <button className="button button--secondary" type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button className="button button--danger" type="button" onClick={onConfirm}>
-            {confirmLabel}
+          <button className="button button--danger" type="button" onClick={onConfirm} disabled={isConfirming}>
+            {isConfirming ? 'Saving...' : confirmLabel}
           </button>
         </div>
       </div>

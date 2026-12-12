@@ -68,3 +68,14 @@ Template:
 - **What I changed / checked:** I reviewed the API documentation, service endpoints, request bodies, response mappings and error handling. Copilot reported 23 mocked service call checks. I independently ran the production build and lint commands, which completed successfully, and merged PR #4.
 - **Mistake the AI made:** The earlier frontend implementation used long generated requirement identifiers instead of the readable requirement keys defined by the backend API. The requirement ID display and search functionality were updated during API preparation.
 - **Limitation:** Live backend integration and PostgreSQL integration testing have not yet been completed.
+
+---
+
+### 2026-12-12 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** GitHub Copilot and ChatGPT
+- **Task:** Integrate the frontend with the Express backend and PostgreSQL database, replacing mock data and localStorage-based operations with real API requests.
+- **Files:** `frontend/src/data/WorkspaceDataProvider.jsx`, `frontend/src/components/`, `frontend/src/pages/`, `frontend/src/index.css`
+- **What I changed / checked:** I configured the local backend environment, verified database connectivity and manually completed 15 frontend-backend integration test scenarios. I tested project, epic, requirement and acceptance criteria operations, archiving, restoration, search, filtering, data persistence and dashboard statistics. I also verified the production build, lint and Git diff checks.
+- **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
+- **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.
