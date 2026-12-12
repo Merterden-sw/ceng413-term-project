@@ -9,6 +9,7 @@ Template:
 
 ```markdown
 ### YYYY-MM-DD · Name · branch
+
 - **Tool:**
 - **Task:**
 - **Files:**
@@ -19,6 +20,7 @@ Template:
 ---
 
 ### 2026-12-12 · Mert · `feature/backend-core`
+
 - **Tool:** Claude (Anthropic, Claude Opus 5.5) in the Claude app
 - **Task:** Backend base (Express app, PostgreSQL connection, config from
   environment variables, `/health`), full database schema for the team, and the
@@ -37,3 +39,43 @@ Template:
      with string replacement instead of real query parameters. It worked but was
      the kind of string-built SQL we should avoid; rewritten as separate
      parameterised queries.
+
+### 2026-12-12 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** Grok Build and ChatGPT
+- **Task:** Initialize the ReqTrack frontend using React, Vite, Tailwind CSS, React Router, Axios and Lucide React.
+- **Files:** `frontend/`, `.gitignore`
+- **What I changed / checked:** I checked the frontend folder structure, dependency configuration and Git ignore rules. I verified the local development server and production build before committing the changes and merging PR #1.
+- **Mistake the AI made:** The initial setup only provided a basic application screen without actual route definitions or API services. These missing parts were identified during the subsequent frontend review.
+
+---
+
+### 2026-12-12 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** GitHub Copilot and ChatGPT
+- **Task:** Implement the responsive dashboard, shared application layout, project management, epic management, functional requirements and acceptance criteria screens.
+- **Files:** `frontend/src/App.jsx`, `frontend/src/index.css`, `frontend/src/components/`, `frontend/src/layouts/`, `frontend/src/pages/`, `frontend/src/data/`
+- **What I changed / checked:** I manually tested project and epic creation, requirement creation and editing, acceptance criteria operations, search, filtering, form validation and data persistence. I verified the production build and lint results before merging PR #2.
+- **Mistake the AI made:** Newly created projects disappeared after refreshing the page because the initial implementation did not persist the data. This also prevented newly created projects from being selected when creating an epic. I identified the issue during manual testing and requested a shared data repository with localStorage persistence. I tested the corrected implementation again.
+
+---
+
+### 2026-12-12 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** GitHub Copilot and ChatGPT
+- **Task:** Prepare the frontend API service layer according to the backend API documentation.
+- **Files:** `frontend/src/services/`, `frontend/src/pages/Requirements.jsx`, `frontend/vite.config.js`
+- **What I changed / checked:** I reviewed the API documentation, service endpoints, request bodies, response mappings and error handling. Copilot reported 23 mocked service call checks. I independently ran the production build and lint commands, which completed successfully, and merged PR #4.
+- **Mistake the AI made:** The earlier frontend implementation used long generated requirement identifiers instead of the readable requirement keys defined by the backend API. The requirement ID display and search functionality were updated during API preparation.
+- **Limitation:** Live backend integration and PostgreSQL integration testing have not yet been completed.
+
+---
+
+### 2026-12-12 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** GitHub Copilot and ChatGPT
+- **Task:** Integrate the frontend with the Express backend and PostgreSQL database, replacing mock data and localStorage-based operations with real API requests.
+- **Files:** `frontend/src/data/WorkspaceDataProvider.jsx`, `frontend/src/components/`, `frontend/src/pages/`, `frontend/src/index.css`
+- **What I changed / checked:** I configured the local backend environment, verified database connectivity and manually completed 15 frontend-backend integration test scenarios. I tested project, epic, requirement and acceptance criteria operations, archiving, restoration, search, filtering, data persistence and dashboard statistics. I also verified the production build, lint and Git diff checks.
+- **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
+- **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.

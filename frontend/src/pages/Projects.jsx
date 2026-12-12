@@ -4,12 +4,22 @@ import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ManagementToolbar from '../components/ManagementToolbar.jsx'
 import Modal from '../components/Modal.jsx'
+import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/ApiState.jsx'
 import useWorkspaceData from '../data/useWorkspaceData.js'
 
-const EMPTY_FORM = { name: '', key: '', description: '' }
+const EMPTY_FORM = { name: '', description: '' }
 
 function Projects() {
-  const { projects, epics, addProject, updateProject, setProjectStatus } = useWorkspaceData()
+  const {
+    projects,
+    epics,
+    loading,
+    loadError,
+    refreshWorkspaceData,
+    addProject,
+    updateProject,
+    setProjectStatus,
+  } = useWorkspaceData()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('active')
   const [modalOpen, setModalOpen] = useState(false)
@@ -17,6 +27,9 @@ function Projects() {
   const [projectToArchive, setProjectToArchive] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
+  const [actionError, setActionError] = useState(null)
+  const [confirmError, setConfirmError] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   const activeCount = projects.filter((project) => project.status === 'active').length
   const archivedCount = projects.length - activeCount
@@ -26,8 +39,8 @@ function Projects() {
     return projects.filter((project) => {
       const matchesStatus = statusFilter === 'all' || project.status === statusFilter
       const matchesSearch = !normalizedSearch
-        || [project.name, project.key, project.description]
-          .some((value) => value.toLowerCase().includes(normalizedSearch))
+        || [project.name, project.description, project.id]
+          .some((value) => String(value ?? '').toLowerCase().includes(normalizedSearch))
 
       return matchesStatus && matchesSearch
     })
@@ -37,64 +50,79 @@ function Projects() {
     setEditingProject(null)
     setForm(EMPTY_FORM)
     setErrors({})
+    setActionError(null)
     setModalOpen(true)
   }
 
   function openEditModal(project) {
     setEditingProject(project)
-    setForm({ name: project.name, key: project.key, description: project.description })
+    setForm({ name: project.name, description: project.description })
     setErrors({})
+    setActionError(null)
     setModalOpen(true)
   }
 
   function closeModal() {
     setModalOpen(false)
     setEditingProject(null)
+    setActionError(null)
   }
 
   function validateForm() {
     const nextErrors = {}
-    const normalizedKey = form.key.trim().toUpperCase()
-
     if (!form.name.trim()) nextErrors.name = 'Enter a project name.'
-    if (!normalizedKey) {
-      nextErrors.key = 'Enter a project key.'
-    } else if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(normalizedKey)) {
-      nextErrors.key = 'Use letters, numbers, and single hyphens only.'
-    } else if (projects.some((project) =>
-      project.key.toUpperCase() === normalizedKey && project.id !== editingProject?.id)) {
-      nextErrors.key = 'This project key is already in use.'
-    }
-
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (!validateForm()) return
 
     const project = {
       name: form.name.trim(),
-      key: form.key.trim().toUpperCase(),
       description: form.description.trim(),
     }
 
-    if (editingProject) {
-      updateProject(editingProject.id, project)
-    } else {
-      addProject({ ...project, status: 'active' })
-      setStatusFilter('active')
-      setSearch('')
+    setSaving(true)
+    setActionError(null)
+    try {
+      if (editingProject) {
+        await updateProject(editingProject.id, project)
+      } else {
+        await addProject(project)
+        setStatusFilter('active')
+        setSearch('')
+      }
+      closeModal()
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setSaving(false)
     }
-
-    closeModal()
   }
 
-  function archiveProject() {
+  async function archiveProject() {
     if (!projectToArchive) return
-    setProjectStatus(projectToArchive.id, 'archived')
-    setProjectToArchive(null)
+    setSaving(true)
+    setConfirmError(null)
+    try {
+      await setProjectStatus(projectToArchive.id, 'archived')
+      setProjectToArchive(null)
+    } catch (error) {
+      setConfirmError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function restoreProject(project) {
+    setActionError(null)
+    try {
+      await setProjectStatus(project.id, 'active')
+    } catch (error) {
+      setActionError(error)
+    }
   }
 
   const toolbarFilters = [
@@ -110,6 +138,9 @@ function Projects() {
       ],
     },
   ]
+
+  if (loading) return <ApiLoadingState message="Loading projects..." />
+  if (loadError) return <ApiErrorState error={loadError} onRetry={refreshWorkspaceData} />
 
   return (
     <div className="management-page">
@@ -130,6 +161,7 @@ function Projects() {
         createLabel="New project"
         onCreate={openCreateModal}
       />
+      {actionError && <ApiErrorNotice error={actionError} />}
 
       {filteredProjects.length > 0 ? (
         <section className="entity-list" aria-label="Projects">
@@ -145,7 +177,7 @@ function Projects() {
                   <div className="entity-copy">
                     <div className="entity-title-row">
                       <h2>{project.name}</h2>
-                      <span className="project-key">{project.key}</span>
+                      <span className="project-key">ID {project.id}</span>
                     </div>
                     <p>{project.description || 'No description provided.'}</p>
                   </div>
@@ -175,7 +207,10 @@ function Projects() {
                       type="button"
                       aria-label={`Archive ${project.name}`}
                       title="Archive project"
-                      onClick={() => setProjectToArchive(project)}
+                      onClick={() => {
+                        setProjectToArchive(project)
+                        setConfirmError(null)
+                      }}
                     >
                       <Archive size={16} />
                     </button>
@@ -185,7 +220,7 @@ function Projects() {
                       type="button"
                       aria-label={`Restore ${project.name}`}
                       title="Restore project"
-                      onClick={() => setProjectStatus(project.id, 'active')}
+                      onClick={() => restoreProject(project)}
                     >
                       <ArchiveRestore size={16} />
                     </button>
@@ -245,21 +280,6 @@ function Projects() {
               {errors.name && <span className="form-error" id="project-name-error">{errors.name}</span>}
             </div>
             <div className="form-field">
-              <label htmlFor="project-key">Project key <span aria-hidden="true">*</span></label>
-              <input
-                id="project-key"
-                value={form.key}
-                onChange={(event) => setForm((current) => ({ ...current, key: event.target.value.toUpperCase() }))}
-                placeholder="e.g. CP"
-                maxLength={12}
-                aria-invalid={Boolean(errors.key)}
-                aria-describedby={errors.key ? 'project-key-error' : 'project-key-hint'}
-              />
-              {errors.key
-                ? <span className="form-error" id="project-key-error">{errors.key}</span>
-                : <span className="form-hint" id="project-key-hint">Letters and numbers; hyphens are allowed.</span>}
-            </div>
-            <div className="form-field">
               <label htmlFor="project-description">Description <span className="optional-label">Optional</span></label>
               <textarea
                 id="project-description"
@@ -269,10 +289,11 @@ function Projects() {
                 placeholder="What is this project about?"
               />
             </div>
+            {actionError && <ApiErrorNotice error={actionError} />}
             <div className="modal-actions">
               <button className="button button--secondary" type="button" onClick={closeModal}>Cancel</button>
-              <button className="button button--primary" type="submit">
-                {editingProject ? 'Save changes' : 'Create project'}
+              <button className="button button--primary" type="submit" disabled={saving}>
+                {saving ? 'Saving...' : editingProject ? 'Save changes' : 'Create project'}
               </button>
             </div>
           </form>
@@ -286,6 +307,8 @@ function Projects() {
           confirmLabel="Archive project"
           onConfirm={archiveProject}
           onCancel={() => setProjectToArchive(null)}
+          errorMessage={confirmError}
+          isConfirming={saving}
         />
       )}
     </div>

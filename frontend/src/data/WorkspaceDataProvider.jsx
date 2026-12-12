@@ -1,180 +1,287 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { WorkspaceDataContext } from './WorkspaceDataContext.js'
 import {
-  createRecordId,
-  loadWorkspaceData,
-  saveWorkspaceData,
-} from './WorkspaceDataRepository.js'
+  archiveEpic,
+  createEpic as createEpicRequest,
+  listEpics,
+  unarchiveEpic,
+  updateEpic as updateEpicRequest,
+} from '../services/epicService.js'
+import {
+  archiveProject,
+  createProject as createProjectRequest,
+  listProjects,
+  unarchiveProject,
+  updateProject as updateProjectRequest,
+} from '../services/projectService.js'
+import {
+  archiveRequirement,
+  createRequirement as createRequirementRequest,
+  getRequirement,
+  listRequirements,
+  unarchiveRequirement,
+  updateRequirement as updateRequirementRequest,
+} from '../services/requirementService.js'
+import {
+  createAcceptanceCriterion,
+  deleteAcceptanceCriterion,
+  updateAcceptanceCriterion,
+} from '../services/acceptanceCriteriaService.js'
+
+async function fetchWorkspaceData() {
+  const projects = await listProjects({ archived: 'all' })
+  const projectRecords = await Promise.all(projects.map(async (project) => {
+    const [epics, requirements] = await Promise.all([
+      listEpics(project.id, { archived: 'all' }),
+      listRequirements(project.id, { archived: 'all' }),
+    ])
+
+    return { epics, requirements }
+  }))
+
+  return {
+    projects,
+    epics: projectRecords.flatMap((record) => record.epics),
+    requirements: projectRecords.flatMap((record) => record.requirements),
+  }
+}
+
+function updateRequirementInList(setRequirements, requirementId, transform) {
+  setRequirements((current) => current.map((requirement) =>
+    requirement.id === requirementId ? transform(requirement) : requirement,
+  ))
+}
 
 function WorkspaceDataProvider({ children }) {
-  const [workspaceData, setWorkspaceData] = useState(loadWorkspaceData)
-  const { projects, epics, requirements } = workspaceData
+  const [projects, setProjects] = useState([])
+  const [epics, setEpics] = useState([])
+  const [requirements, setRequirements] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
 
-  function commitWorkspaceData(nextWorkspaceData) {
-    saveWorkspaceData(nextWorkspaceData)
-    setWorkspaceData(nextWorkspaceData)
+  const refreshWorkspaceData = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+
+    try {
+      const workspaceData = await fetchWorkspaceData()
+      setProjects(workspaceData.projects)
+      setEpics(workspaceData.epics)
+      setRequirements(workspaceData.requirements)
+      return true
+    } catch (error) {
+      setLoadError(error)
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadInitialWorkspaceData() {
+      try {
+        const workspaceData = await fetchWorkspaceData()
+        if (cancelled) return
+        setProjects(workspaceData.projects)
+        setEpics(workspaceData.epics)
+        setRequirements(workspaceData.requirements)
+      } catch (error) {
+        if (!cancelled) setLoadError(error)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    loadInitialWorkspaceData()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function addProject(project) {
+    const createdProject = await createProjectRequest(project)
+    setProjects((current) => [createdProject, ...current])
+    return createdProject
   }
 
-  function addProject(project) {
-    const createdProject = {
-      ...project,
-      id: createRecordId('project', workspaceData),
-      updatedAt: new Date().toISOString().slice(0, 10),
-    }
-    commitWorkspaceData({
-      ...workspaceData,
-      projects: [createdProject, ...projects],
-    })
+  async function updateProject(projectId, updates) {
+    const updatedProject = await updateProjectRequest(projectId, updates)
+    setProjects((current) => current.map((project) =>
+      project.id === projectId ? updatedProject : project,
+    ))
+    return updatedProject
   }
 
-  function updateProject(projectId, updates) {
-    if (!projects.some((project) => project.id === projectId)) {
-      throw new Error(`Cannot update unknown project: ${projectId}.`)
+  async function setProjectStatus(projectId, status) {
+    if (status === 'archived') {
+      await archiveProject(projectId)
+    } else {
+      await unarchiveProject(projectId)
     }
 
-    const updatedAt = new Date().toISOString().slice(0, 10)
-    commitWorkspaceData({
-      ...workspaceData,
-      projects: projects.map((project) =>
-        project.id === projectId ? { ...project, ...updates, updatedAt } : project,
-      ),
-    })
+    const refreshed = await refreshWorkspaceData()
+    if (!refreshed) throw new Error('The project changed, but the workspace could not be refreshed.')
   }
 
-  function setProjectStatus(projectId, status) {
-    if (!projects.some((project) => project.id === projectId)) {
-      throw new Error(`Cannot change status for unknown project: ${projectId}.`)
-    }
-
-    const updatedAt = new Date().toISOString().slice(0, 10)
-    commitWorkspaceData({
-      ...workspaceData,
-      projects: projects.map((project) =>
-        project.id === projectId ? { ...project, status, updatedAt } : project,
-      ),
-    })
+  async function addEpic(epic) {
+    const createdEpic = await createEpicRequest(epic.projectId, epic)
+    setEpics((current) => [createdEpic, ...current])
+    return createdEpic
   }
 
-  function addEpic(epic) {
-    if (!projects.some((project) => project.id === epic.projectId)) {
-      throw new Error(`Cannot create an epic for unknown project: ${epic.projectId}.`)
-    }
-
-    const createdEpic = {
-      ...epic,
-      id: createRecordId('epic', workspaceData),
-      status: 'active',
-    }
-    commitWorkspaceData({
-      ...workspaceData,
-      epics: [createdEpic, ...epics],
-    })
+  async function updateEpic(epicId, updates) {
+    const updatedEpic = await updateEpicRequest(epicId, updates)
+    setEpics((current) => current.map((epic) =>
+      epic.id === epicId ? updatedEpic : epic,
+    ))
+    return updatedEpic
   }
 
-  function updateEpic(epicId, updates) {
-    if (!epics.some((epic) => epic.id === epicId)) {
-      throw new Error(`Cannot update unknown epic: ${epicId}.`)
-    }
-    if (updates.projectId && !projects.some((project) => project.id === updates.projectId)) {
-      throw new Error(`Cannot link an epic to unknown project: ${updates.projectId}.`)
+  async function setEpicStatus(epicId, status) {
+    if (status === 'archived') {
+      await archiveEpic(epicId)
+    } else {
+      await unarchiveEpic(epicId)
     }
 
-    commitWorkspaceData({
-      ...workspaceData,
-      epics: epics.map((epic) => (epic.id === epicId ? { ...epic, ...updates } : epic)),
-    })
+    const refreshed = await refreshWorkspaceData()
+    if (!refreshed) throw new Error('The epic changed, but the workspace could not be refreshed.')
   }
 
-  function setEpicStatus(epicId, status) {
-    if (!epics.some((epic) => epic.id === epicId)) {
-      throw new Error(`Cannot change status for unknown epic: ${epicId}.`)
-    }
-
-    commitWorkspaceData({
-      ...workspaceData,
-      epics: epics.map((epic) => (epic.id === epicId ? { ...epic, status } : epic)),
-    })
+  async function loadRequirementDetails(requirementId) {
+    const requirement = await getRequirement(requirementId)
+    updateRequirementInList(setRequirements, requirementId, (current) => ({
+      ...current,
+      ...requirement,
+    }))
+    return requirement
   }
 
-  function validateRequirementLinks(requirement) {
-    if (!projects.some((project) => project.id === requirement.projectId)) {
-      throw new Error(`Cannot link a requirement to unknown project: ${requirement.projectId}.`)
+  async function addRequirement(requirement) {
+    const createdRequirement = await createRequirementRequest(requirement.epicId, requirement)
+    const requirementWithCriteria = { ...createdRequirement, acceptanceCriteria: [] }
+    setRequirements((current) => [requirementWithCriteria, ...current])
+
+    try {
+      for (let index = 0; index < requirement.acceptanceCriteria.length; index += 1) {
+        const criterion = requirement.acceptanceCriteria[index]
+        const createdCriterion = await createAcceptanceCriterion(createdRequirement.id, {
+          description: criterion.description,
+          position: index,
+        })
+
+        updateRequirementInList(setRequirements, createdRequirement.id, (current) => {
+          const acceptanceCriteria = [...(current.acceptanceCriteria ?? []), createdCriterion]
+          return {
+            ...current,
+            acceptanceCriteria,
+            acceptanceCriteriaCount: acceptanceCriteria.length,
+          }
+        })
+      }
+    } catch (error) {
+      const partialError = new Error(
+        `Requirement ${createdRequirement.key ?? createdRequirement.id} was created, but an acceptance criterion could not be saved: ${error.message}`,
+      )
+      partialError.resourceCreated = createdRequirement
+      throw partialError
     }
 
-    const linkedEpic = epics.find((epic) => epic.id === requirement.epicId)
-    if (!linkedEpic || linkedEpic.projectId !== requirement.projectId) {
-      throw new Error('A requirement must be linked to an epic in its selected project.')
-    }
+    return createdRequirement
   }
 
-  function saveAcceptanceCriteria(requirementId, criteria, currentRequirement = null) {
-    const existingIds = new Set(
-      currentRequirement?.acceptanceCriteria.map((criterion) => criterion.id) ?? [],
-    )
-    const reservedIds = [requirementId]
+  async function updateRequirement(requirementId, updates) {
+    const currentRequirement = requirements.find((requirement) => requirement.id === requirementId)
+    const currentCriteria = currentRequirement?.acceptanceCriteria ?? []
+    const updatedRequirement = await updateRequirementRequest(requirementId, updates)
 
-    return criteria.map((criterion) => {
-      const description = criterion.description.trim()
-      if (!description) {
-        throw new Error('Acceptance criteria cannot be empty.')
+    updateRequirementInList(setRequirements, requirementId, (current) => ({
+      ...current,
+      ...updatedRequirement,
+    }))
+
+    if (!Array.isArray(updates.acceptanceCriteria)) return updatedRequirement
+
+    const nextCriteria = updates.acceptanceCriteria
+    const nextIds = new Set(nextCriteria.filter((criterion) => criterion.id !== undefined).map((criterion) => criterion.id))
+
+    try {
+      for (const criterion of currentCriteria) {
+        if (!nextIds.has(criterion.id)) {
+          await deleteAcceptanceCriterion(criterion.id)
+          updateRequirementInList(setRequirements, requirementId, (current) => ({
+            ...current,
+            acceptanceCriteria: (current.acceptanceCriteria ?? [])
+              .filter((item) => item.id !== criterion.id),
+          }))
+        }
       }
 
-      const id = existingIds.has(criterion.id)
-        ? criterion.id
-        : createRecordId('criterion', workspaceData, reservedIds)
-      reservedIds.push(id)
+      for (let index = 0; index < nextCriteria.length; index += 1) {
+        const criterion = nextCriteria[index]
+        const existingCriterion = currentCriteria.find((item) => item.id === criterion.id)
 
-      return { id, requirementId, description }
-    })
+        if (existingCriterion) {
+          if (existingCriterion.description !== criterion.description || existingCriterion.position !== index) {
+            const savedCriterion = await updateAcceptanceCriterion(criterion.id, {
+              description: criterion.description,
+              position: index,
+            })
+            updateRequirementInList(setRequirements, requirementId, (current) => ({
+              ...current,
+              acceptanceCriteria: (current.acceptanceCriteria ?? []).map((item) =>
+                item.id === savedCriterion.id ? savedCriterion : item,
+              ),
+            }))
+          }
+        } else {
+          const createdCriterion = await createAcceptanceCriterion(requirementId, {
+            description: criterion.description,
+            position: index,
+          })
+          updateRequirementInList(setRequirements, requirementId, (current) => {
+            const acceptanceCriteria = [...(current.acceptanceCriteria ?? []), createdCriterion]
+            return {
+              ...current,
+              acceptanceCriteria,
+              acceptanceCriteriaCount: acceptanceCriteria.length,
+            }
+          })
+        }
+      }
+    } catch (error) {
+      try {
+        await loadRequirementDetails(requirementId)
+      } catch (refreshError) {
+        throw new Error(
+          `${error.message} The requirement could not be reloaded after the partial update: ${refreshError.message}`,
+        )
+      }
+      throw error
+    }
+
+    return loadRequirementDetails(requirementId)
   }
 
-  function addRequirement(requirement) {
-    validateRequirementLinks(requirement)
-    const id = createRecordId('requirement', workspaceData)
-    const createdRequirement = {
-      ...requirement,
-      id,
-      acceptanceCriteria: saveAcceptanceCriteria(
-        id,
-        requirement.acceptanceCriteria,
-      ),
-    }
-    commitWorkspaceData({
-      ...workspaceData,
-      requirements: [createdRequirement, ...requirements],
-    })
-  }
-
-  function updateRequirement(requirementId, updates) {
-    const currentRequirement = requirements.find((requirement) => requirement.id === requirementId)
-    if (!currentRequirement) {
-      throw new Error(`Cannot update unknown requirement: ${requirementId}.`)
+  async function setRequirementStatus(requirementId, status) {
+    if (status === 'archived') {
+      await archiveRequirement(requirementId)
+    } else {
+      await unarchiveRequirement(requirementId)
     }
 
-    validateRequirementLinks(updates)
-    const updatedRequirement = {
-      ...currentRequirement,
-      ...updates,
-      id: requirementId,
-      acceptanceCriteria: saveAcceptanceCriteria(
-        requirementId,
-        updates.acceptanceCriteria,
-        currentRequirement,
-      ),
-    }
-
-    commitWorkspaceData({
-      ...workspaceData,
-      requirements: requirements.map((requirement) =>
-        requirement.id === requirementId ? updatedRequirement : requirement,
-      ),
-    })
+    return loadRequirementDetails(requirementId)
   }
 
   const value = {
     projects,
     epics,
     requirements,
+    loading,
+    loadError,
+    refreshWorkspaceData,
     addProject,
     updateProject,
     setProjectStatus,
@@ -183,6 +290,8 @@ function WorkspaceDataProvider({ children }) {
     setEpicStatus,
     addRequirement,
     updateRequirement,
+    setRequirementStatus,
+    loadRequirementDetails,
   }
 
   return (

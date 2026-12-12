@@ -1,21 +1,21 @@
 import { useMemo, useState } from 'react'
 import {
+  Archive,
+  ArchiveRestore,
   ChevronDown,
   ChevronUp,
   ListChecks,
-  Plus,
   Pencil,
+  Plus,
   Trash2,
 } from 'lucide-react'
+import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ManagementToolbar from '../components/ManagementToolbar.jsx'
 import Modal from '../components/Modal.jsx'
+import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/ApiState.jsx'
 import useWorkspaceData from '../data/useWorkspaceData.js'
-import {
-  REQUIREMENT_PRIORITIES,
-  REQUIREMENT_STATUS,
-  REQUIREMENT_STATUS_OPTIONS,
-} from '../data/requirementStatuses.js'
+import { REQUIREMENT_PRIORITIES } from '../data/requirementStatuses.js'
 
 const EMPTY_FORM = {
   title: '',
@@ -23,7 +23,6 @@ const EMPTY_FORM = {
   projectId: '',
   epicId: '',
   priority: 'Medium',
-  status: REQUIREMENT_STATUS.DRAFT,
   acceptanceCriteria: [],
 }
 
@@ -38,49 +37,71 @@ function createCriterionDraft(criterion = {}) {
   }
 }
 
+function formFromRequirement(requirement) {
+  return {
+    title: requirement.title,
+    description: requirement.description,
+    projectId: String(requirement.projectId),
+    epicId: String(requirement.epicId),
+    priority: requirement.priority,
+    acceptanceCriteria: (requirement.acceptanceCriteria ?? []).map(createCriterionDraft),
+  }
+}
+
 function Requirements() {
   const {
     projects,
     epics,
     requirements,
+    loading,
+    loadError,
+    refreshWorkspaceData,
     addRequirement,
     updateRequirement,
+    setRequirementStatus,
+    loadRequirementDetails,
   } = useWorkspaceData()
   const [search, setSearch] = useState('')
   const [projectFilter, setProjectFilter] = useState('all')
   const [epicFilter, setEpicFilter] = useState('all')
   const [priorityFilter, setPriorityFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [archiveFilter, setArchiveFilter] = useState('active')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingRequirement, setEditingRequirement] = useState(null)
+  const [requirementToArchive, setRequirementToArchive] = useState(null)
   const [expandedRequirementId, setExpandedRequirementId] = useState(null)
+  const [loadingDetailsId, setLoadingDetailsId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
+  const [actionError, setActionError] = useState(null)
+  const [confirmError, setConfirmError] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   const projectById = useMemo(
-    () => new Map(projects.map((project) => [project.id, project])),
+    () => new Map(projects.map((project) => [String(project.id), project])),
     [projects],
   )
   const epicById = useMemo(
-    () => new Map(epics.map((epic) => [epic.id, epic])),
+    () => new Map(epics.map((epic) => [String(epic.id), epic])),
     [epics],
   )
   const availableFilterEpics = useMemo(
     () => projectFilter === 'all'
       ? epics
-      : epics.filter((epic) => epic.projectId === projectFilter),
+      : epics.filter((epic) => String(epic.projectId) === projectFilter),
     [epics, projectFilter],
   )
   const filteredRequirements = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
 
     return requirements.filter((requirement) => {
-      const project = projectById.get(requirement.projectId)
-      const epic = epicById.get(requirement.epicId)
-      const matchesProject = projectFilter === 'all' || requirement.projectId === projectFilter
-      const matchesEpic = epicFilter === 'all' || requirement.epicId === epicFilter
+      const project = projectById.get(String(requirement.projectId))
+      const epic = epicById.get(String(requirement.epicId))
+      const matchesProject = projectFilter === 'all' || String(requirement.projectId) === projectFilter
+      const matchesEpic = epicFilter === 'all' || String(requirement.epicId) === epicFilter
       const matchesPriority = priorityFilter === 'all' || requirement.priority === priorityFilter
-      const matchesStatus = statusFilter === 'all' || requirement.status === statusFilter
+      const matchesArchive = archiveFilter === 'all'
+        || (archiveFilter === 'archived' ? requirement.isArchived : !requirement.isArchived)
       const matchesSearch = !normalizedSearch
         || [
           requirement.id,
@@ -88,14 +109,15 @@ function Requirements() {
           requirement.title,
           requirement.description,
           project?.name,
-          project?.key,
+          project?.id,
           epic?.title,
-          ...requirement.acceptanceCriteria.map((criterion) => criterion.description),
-        ].some((value) => value?.toLowerCase().includes(normalizedSearch))
+          ...(requirement.acceptanceCriteria ?? []).map((criterion) => criterion.description),
+        ].some((value) => String(value ?? '').toLowerCase().includes(normalizedSearch))
 
-      return matchesProject && matchesEpic && matchesPriority && matchesStatus && matchesSearch
+      return matchesProject && matchesEpic && matchesPriority && matchesArchive && matchesSearch
     })
   }, [
+    archiveFilter,
     epicById,
     epicFilter,
     priorityFilter,
@@ -103,61 +125,75 @@ function Requirements() {
     projectFilter,
     requirements,
     search,
-    statusFilter,
   ])
 
-  function epicsForProject(projectId) {
-    return epics.filter((epic) => epic.projectId === projectId)
+  const activeCount = requirements.filter((requirement) => !requirement.isArchived).length
+  const archivedCount = requirements.length - activeCount
+  const criteriaCount = requirements.reduce(
+    (count, requirement) => count + (requirement.acceptanceCriteriaCount ?? requirement.acceptanceCriteria?.length ?? 0),
+    0,
+  )
+  const activeProjects = projects.filter((project) => project.status === 'active')
+
+  function epicsForProject(projectId, includeArchived = false) {
+    return epics.filter((epic) =>
+      String(epic.projectId) === String(projectId)
+      && (includeArchived || epic.status === 'active'),
+    )
   }
 
   function openCreateModal() {
-    const firstProject = projects.find((project) => project.status === 'active') ?? projects[0]
+    const firstProject = activeProjects[0]
     const projectEpics = firstProject ? epicsForProject(firstProject.id) : []
 
     setEditingRequirement(null)
     setForm({
       ...EMPTY_FORM,
-      projectId: firstProject?.id ?? '',
-      epicId: projectEpics[0]?.id ?? '',
+      projectId: String(firstProject?.id ?? ''),
+      epicId: String(projectEpics[0]?.id ?? ''),
     })
     setErrors({})
+    setActionError(null)
     setModalOpen(true)
   }
 
-  function openEditModal(requirement) {
-    setEditingRequirement(requirement)
-    setForm({
-      title: requirement.title,
-      description: requirement.description,
-      projectId: requirement.projectId,
-      epicId: requirement.epicId,
-      priority: requirement.priority,
-      status: requirement.status,
-      acceptanceCriteria: requirement.acceptanceCriteria.map(createCriterionDraft),
-    })
-    setErrors({})
-    setModalOpen(true)
+  async function openEditModal(requirement) {
+    setActionError(null)
+    setLoadingDetailsId(requirement.id)
+    try {
+      const details = await loadRequirementDetails(requirement.id)
+      setEditingRequirement(details)
+      setForm(formFromRequirement(details))
+      setErrors({})
+      setModalOpen(true)
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setLoadingDetailsId(null)
+    }
   }
 
   function closeModal() {
     setModalOpen(false)
     setEditingRequirement(null)
+    setActionError(null)
   }
 
   function validateForm() {
     const nextErrors = {}
+    const selectedProject = projectById.get(form.projectId)
     const selectedEpic = epicById.get(form.epicId)
 
     if (!form.title.trim()) nextErrors.title = 'Enter a requirement title.'
     if (!form.description.trim()) nextErrors.description = 'Enter a requirement description.'
-    if (!projectById.has(form.projectId)) nextErrors.projectId = 'Select a project.'
-    if (!selectedEpic || selectedEpic.projectId !== form.projectId) {
+    if (!selectedProject) nextErrors.projectId = 'Select a project.'
+    if (!editingRequirement && selectedProject?.status !== 'active') {
+      nextErrors.projectId = 'Select an active project.'
+    }
+    if (!selectedEpic || String(selectedEpic.projectId) !== form.projectId) {
       nextErrors.epicId = 'Select an epic from the chosen project.'
     }
     if (!REQUIREMENT_PRIORITIES.includes(form.priority)) nextErrors.priority = 'Select a valid priority.'
-    if (!REQUIREMENT_STATUS_OPTIONS.some((option) => option.value === form.status)) {
-      nextErrors.status = 'Select a valid status.'
-    }
 
     for (const criterion of form.acceptanceCriteria) {
       if (!criterion.description.trim()) {
@@ -169,35 +205,59 @@ function Requirements() {
     return Object.keys(nextErrors).length === 0
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (!validateForm()) return
 
+    const selectedEpic = epicById.get(form.epicId)
     const requirement = {
       title: form.title.trim(),
       description: form.description.trim(),
-      projectId: form.projectId,
-      epicId: form.epicId,
+      projectId: projectById.get(form.projectId).id,
+      epicId: selectedEpic.id,
       priority: form.priority,
-      status: form.status,
       acceptanceCriteria: form.acceptanceCriteria.map(({ id, description }) => ({
         id,
         description: description.trim(),
       })),
     }
 
-    if (editingRequirement) {
-      updateRequirement(editingRequirement.id, requirement)
-    } else {
-      addRequirement(requirement)
-    }
+    setSaving(true)
+    setActionError(null)
+    try {
+      if (editingRequirement) {
+        await updateRequirement(editingRequirement.id, requirement)
+      } else {
+        await addRequirement(requirement)
+      }
 
-    setProjectFilter('all')
-    setEpicFilter('all')
-    setPriorityFilter('all')
-    setStatusFilter('all')
-    setSearch('')
-    closeModal()
+      setProjectFilter('all')
+      setEpicFilter('all')
+      setPriorityFilter('all')
+      setArchiveFilter('active')
+      setSearch('')
+      closeModal()
+    } catch (error) {
+      if (!editingRequirement && error.resourceCreated) {
+        setActionError(error)
+        setArchiveFilter('all')
+        setModalOpen(false)
+        setEditingRequirement(null)
+      } else if (editingRequirement) {
+        try {
+          const latestRequirement = await loadRequirementDetails(editingRequirement.id)
+          setEditingRequirement(latestRequirement)
+          setForm(formFromRequirement(latestRequirement))
+          setActionError(error)
+        } catch (refreshError) {
+          setActionError(new Error(`${error.message} The requirement could not be reloaded: ${refreshError.message}`))
+        }
+      } else {
+        setActionError(error)
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   function addCriterion() {
@@ -237,10 +297,46 @@ function Requirements() {
     })
   }
 
-  function changeProjectFilter(projectId) {
-    setProjectFilter(projectId)
-    if (epicFilter !== 'all' && !epics.some((epic) => epic.id === epicFilter && epic.projectId === projectId)) {
-      setEpicFilter('all')
+  async function toggleDetails(requirement) {
+    if (expandedRequirementId === requirement.id) {
+      setExpandedRequirementId(null)
+      return
+    }
+
+    setExpandedRequirementId(requirement.id)
+    if (Array.isArray(requirement.acceptanceCriteria)) return
+
+    setLoadingDetailsId(requirement.id)
+    setActionError(null)
+    try {
+      await loadRequirementDetails(requirement.id)
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setLoadingDetailsId(null)
+    }
+  }
+
+  async function archiveRequirement() {
+    if (!requirementToArchive) return
+    setSaving(true)
+    setConfirmError(null)
+    try {
+      await setRequirementStatus(requirementToArchive.id, 'archived')
+      setRequirementToArchive(null)
+    } catch (error) {
+      setConfirmError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function restoreRequirement(requirement) {
+    setActionError(null)
+    try {
+      await setRequirementStatus(requirement.id, 'active')
+    } catch (error) {
+      setActionError(error)
     }
   }
 
@@ -249,10 +345,13 @@ function Requirements() {
       id: 'requirement-project',
       label: 'Filter requirements by project',
       value: projectFilter,
-      onChange: changeProjectFilter,
+      onChange: (value) => {
+        setProjectFilter(value)
+        setEpicFilter('all')
+      },
       options: [
         { value: 'all', label: 'All projects' },
-        ...projects.map((project) => ({ value: project.id, label: project.name })),
+        ...projects.map((project) => ({ value: String(project.id), label: project.name })),
       ],
     },
     {
@@ -262,7 +361,7 @@ function Requirements() {
       onChange: setEpicFilter,
       options: [
         { value: 'all', label: 'All epics' },
-        ...availableFilterEpics.map((epic) => ({ value: epic.id, label: epic.title })),
+        ...availableFilterEpics.map((epic) => ({ value: String(epic.id), label: epic.title })),
       ],
     },
     {
@@ -276,16 +375,20 @@ function Requirements() {
       ],
     },
     {
-      id: 'requirement-status',
-      label: 'Filter requirements by status',
-      value: statusFilter,
-      onChange: setStatusFilter,
+      id: 'requirement-archive',
+      label: 'Filter requirements by archive status',
+      value: archiveFilter,
+      onChange: setArchiveFilter,
       options: [
-        { value: 'all', label: 'All statuses' },
-        ...REQUIREMENT_STATUS_OPTIONS,
+        { value: 'active', label: 'Active' },
+        { value: 'archived', label: 'Archived' },
+        { value: 'all', label: 'All requirements' },
       ],
     },
   ]
+
+  if (loading) return <ApiLoadingState message="Loading requirements..." />
+  if (loadError) return <ApiErrorState error={loadError} onRetry={refreshWorkspaceData} />
 
   return (
     <div className="management-page">
@@ -293,9 +396,10 @@ function Requirements() {
         <div>
           <p>Define, prioritize, and validate what your product needs to do.</p>
         </div>
-        <div className="management-counts" aria-label="Requirement total">
-          <span><strong>{requirements.length}</strong> {requirements.length === 1 ? 'Requirement' : 'Requirements'}</span>
-          <span><strong>{requirements.reduce((count, item) => count + item.acceptanceCriteria.length, 0)}</strong> Criteria</span>
+        <div className="management-counts" aria-label="Requirement totals">
+          <span><strong>{activeCount}</strong> Active</span>
+          <span><strong>{archivedCount}</strong> Archived</span>
+          <span><strong>{criteriaCount}</strong> Criteria</span>
         </div>
       </div>
 
@@ -306,13 +410,16 @@ function Requirements() {
         createLabel="New requirement"
         onCreate={openCreateModal}
       />
+      {actionError && <ApiErrorNotice error={actionError} />}
 
       {filteredRequirements.length > 0 ? (
         <section className="entity-list" aria-label="Requirements">
           {filteredRequirements.map((requirement) => {
-            const project = projectById.get(requirement.projectId)
-            const epic = epicById.get(requirement.epicId)
+            const project = projectById.get(String(requirement.projectId))
+            const epic = epicById.get(String(requirement.epicId))
             const isExpanded = expandedRequirementId === requirement.id
+            const acceptanceCriteria = requirement.acceptanceCriteria ?? []
+            const acceptanceCriteriaCount = requirement.acceptanceCriteriaCount ?? acceptanceCriteria.length
 
             return (
               <article className="entity-card requirement-entity-card" key={requirement.id}>
@@ -334,8 +441,8 @@ function Requirements() {
                   <span className="priority-dot" />
                   {requirement.priority}
                 </span>
-                <span className={`requirement-status-badge requirement-status-badge--${requirement.status}`}>
-                  {REQUIREMENT_STATUS_OPTIONS.find((option) => option.value === requirement.status)?.label}
+                <span className={`requirement-status-badge${requirement.status ? ` requirement-status-badge--${requirement.status}` : ' requirement-status-badge--unavailable'}`}>
+                  {requirement.status ?? 'Status not provided'}
                 </span>
                 <div className="entity-actions">
                   <button
@@ -343,6 +450,7 @@ function Requirements() {
                     type="button"
                     aria-label={`Edit ${requirement.title}`}
                     title="Edit requirement"
+                    disabled={loadingDetailsId === requirement.id}
                     onClick={() => openEditModal(requirement)}
                   >
                     <Pencil size={16} />
@@ -354,20 +462,46 @@ function Requirements() {
                     aria-expanded={isExpanded}
                     aria-controls={`criteria-${requirement.id}`}
                     title="View acceptance criteria"
-                    onClick={() => setExpandedRequirementId(isExpanded ? null : requirement.id)}
+                    onClick={() => toggleDetails(requirement)}
                   >
                     {isExpanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
                   </button>
+                  {requirement.isArchived ? (
+                    <button
+                      className="icon-button entity-action--restore"
+                      type="button"
+                      aria-label={`Restore ${requirement.title}`}
+                      title="Restore requirement"
+                      onClick={() => restoreRequirement(requirement)}
+                    >
+                      <ArchiveRestore size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      className="icon-button entity-action--archive"
+                      type="button"
+                      aria-label={`Archive ${requirement.title}`}
+                      title="Archive requirement"
+                      onClick={() => {
+                        setRequirementToArchive(requirement)
+                        setConfirmError(null)
+                      }}
+                    >
+                      <Archive size={16} />
+                    </button>
+                  )}
                 </div>
                 {isExpanded && (
                   <div className="requirement-details" id={`criteria-${requirement.id}`}>
                     <div className="requirement-details-heading">
                       <h3>Acceptance criteria</h3>
-                      <span>{requirement.acceptanceCriteria.length}</span>
+                      <span>{acceptanceCriteriaCount}</span>
                     </div>
-                    {requirement.acceptanceCriteria.length > 0 ? (
+                    {loadingDetailsId === requirement.id ? (
+                      <p className="criteria-loading">Loading acceptance criteria...</p>
+                    ) : acceptanceCriteria.length > 0 ? (
                       <ul className="acceptance-criteria-list">
-                        {requirement.acceptanceCriteria.map((criterion) => (
+                        {acceptanceCriteria.map((criterion) => (
                           <li key={criterion.id}>
                             <span className="criterion-record-id">{criterion.id}</span>
                             <span>{criterion.description}</span>
@@ -403,7 +537,7 @@ function Requirements() {
                 setProjectFilter('all')
                 setEpicFilter('all')
                 setPriorityFilter('all')
-                setStatusFilter('all')
+                setArchiveFilter('all')
               }}
             >
               Clear filters
@@ -416,7 +550,7 @@ function Requirements() {
         <Modal
           title={editingRequirement ? 'Edit requirement' : 'Create a requirement'}
           description={editingRequirement
-            ? 'Update the requirement, its project and epic, and its acceptance criteria.'
+            ? 'Update the requirement and its acceptance criteria. Status is calculated by test execution.'
             : 'Capture a functional requirement and define how it will be accepted.'}
           onClose={closeModal}
         >
@@ -449,21 +583,22 @@ function Requirements() {
                 <select
                   id="requirement-project"
                   value={form.projectId}
+                  disabled={Boolean(editingRequirement)}
                   onChange={(event) => {
                     const projectId = event.target.value
                     const nextEpic = epicsForProject(projectId)[0]
                     setForm((current) => ({
                       ...current,
                       projectId,
-                      epicId: nextEpic?.id ?? '',
+                      epicId: String(nextEpic?.id ?? ''),
                     }))
                   }}
                   aria-invalid={Boolean(errors.projectId)}
                   aria-describedby={errors.projectId ? 'requirement-project-error' : undefined}
                 >
                   <option value="">Select a project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
+                  {(editingRequirement ? projects : activeProjects).map((project) => (
+                    <option key={project.id} value={String(project.id)}>
                       {project.name}{project.status === 'archived' ? ' (Archived)' : ''}
                     </option>
                   ))}
@@ -481,8 +616,8 @@ function Requirements() {
                   aria-describedby={errors.epicId ? 'requirement-epic-error' : undefined}
                 >
                   <option value="">Select an epic</option>
-                  {epicsForProject(form.projectId).map((epic) => (
-                    <option key={epic.id} value={epic.id}>
+                  {epicsForProject(form.projectId, Boolean(editingRequirement)).map((epic) => (
+                    <option key={epic.id} value={String(epic.id)}>
                       {epic.title}{epic.status === 'archived' ? ' (Archived)' : ''}
                     </option>
                   ))}
@@ -502,20 +637,6 @@ function Requirements() {
                   ))}
                 </select>
                 {errors.priority && <span className="form-error">{errors.priority}</span>}
-              </div>
-              <div className="form-field">
-                <label htmlFor="requirement-status">Status <span aria-hidden="true">*</span></label>
-                <select
-                  id="requirement-status"
-                  value={form.status}
-                  onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
-                  aria-invalid={Boolean(errors.status)}
-                >
-                  {REQUIREMENT_STATUS_OPTIONS.map((status) => (
-                    <option key={status.value} value={status.value}>{status.label}</option>
-                  ))}
-                </select>
-                {errors.status && <span className="form-error">{errors.status}</span>}
               </div>
             </div>
             <div className="form-field">
@@ -581,14 +702,27 @@ function Requirements() {
               )}
               {errors.criteria && <span className="form-error">{errors.criteria}</span>}
             </section>
+            {actionError && <ApiErrorNotice error={actionError} />}
             <div className="modal-actions">
               <button className="button button--secondary" type="button" onClick={closeModal}>Cancel</button>
-              <button className="button button--primary" type="submit">
-                {editingRequirement ? 'Save changes' : 'Create requirement'}
+              <button className="button button--primary" type="submit" disabled={saving}>
+                {saving ? 'Saving...' : editingRequirement ? 'Save changes' : 'Create requirement'}
               </button>
             </div>
           </form>
         </Modal>
+      )}
+
+      {requirementToArchive && (
+        <ConfirmationDialog
+          title="Archive requirement?"
+          message={`“${requirementToArchive.title}” will move to Archived requirements. You can restore it later.`}
+          confirmLabel="Archive requirement"
+          onConfirm={archiveRequirement}
+          onCancel={() => setRequirementToArchive(null)}
+          errorMessage={confirmError}
+          isConfirming={saving}
+        />
       )}
     </div>
   )
