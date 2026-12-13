@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardCheck, Pencil, Plus, Save, X } from 'lucide-react'
+import { ClipboardCheck, Plus, Save, X } from 'lucide-react'
 import EmptyState from '../components/EmptyState.jsx'
 import ManagementToolbar from '../components/ManagementToolbar.jsx'
 import Modal from '../components/Modal.jsx'
@@ -7,10 +7,9 @@ import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/Ap
 import useWorkspaceData from '../data/useWorkspaceData.js'
 import {
   createTestCase,
-  getTestCase,
+  linkTestCaseRequirements,
   listTestCases,
   saveTestSteps,
-  updateTestCase,
 } from '../services/testCaseService.js'
 
 const EMPTY_FORM = {
@@ -37,7 +36,6 @@ function TestCases() {
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [modalMode, setModalMode] = useState(null)
-  const [editingCase, setEditingCase] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [steps, setSteps] = useState([])
   const [saving, setSaving] = useState(false)
@@ -79,37 +77,14 @@ function TestCases() {
 
   function closeModal() {
     setModalMode(null)
-    setEditingCase(null)
     setForm(EMPTY_FORM)
     setSteps([])
   }
 
   function openCreateModal() {
-    setEditingCase(null)
     setForm(EMPTY_FORM)
     setSteps([])
     setModalMode('form')
-  }
-
-  async function openEditModal(testCase) {
-    setSaving(true)
-    setError(null)
-    try {
-      const details = await getTestCase(testCase.id)
-      setEditingCase(details)
-      setForm({
-        title: details.title,
-        description: details.description,
-        preconditions: details.preconditions,
-        requirementIds: details.requirementIds.map(String),
-      })
-      setSteps((details.steps ?? []).map(makeStep))
-      setModalMode('form')
-    } catch (nextError) {
-      setError(nextError)
-    } finally {
-      setSaving(false)
-    }
   }
 
   function toggleRequirement(requirementId) {
@@ -139,10 +114,8 @@ function TestCases() {
     }
 
     try {
-      const saved = editingCase
-        ? await updateTestCase(editingCase.id, payload)
-        : await createTestCase(selectedProjectId, payload)
-
+      const saved = await createTestCase(selectedProjectId, payload)
+      await linkTestCaseRequirements(saved.id, form.requirementIds)
       if (steps.length > 0) await saveTestSteps(saved.id, steps)
       closeModal()
       await loadCases()
@@ -191,9 +164,6 @@ function TestCases() {
               </div>
               <span className="entity-detail-count">{testCase.stepCount} steps</span>
               <span className="entity-detail-count">{testCase.requirementIds.length} requirements</span>
-              <div className="entity-actions">
-                <button className="icon-button" type="button" aria-label={`Edit ${testCase.title}`} onClick={() => openEditModal(testCase)}><Pencil size={16} /></button>
-              </div>
             </article>
           ))}
         </section>
@@ -202,7 +172,7 @@ function TestCases() {
       )}
 
       {modalMode === 'form' && (
-        <Modal title={editingCase ? 'Edit test case' : 'New test case'} description="Link requirements and define the ordered steps for this test." onClose={closeModal}>
+        <Modal title="New test case" description="Link requirements and define the ordered steps for this test." onClose={closeModal}>
           <form className="entity-form" onSubmit={handleSubmit}>
             <div className="form-field"><label htmlFor="test-case-title">Title <span aria-hidden="true">*</span></label><input id="test-case-title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div>
             <div className="form-field"><label htmlFor="test-case-description">Description</label><textarea id="test-case-description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div>

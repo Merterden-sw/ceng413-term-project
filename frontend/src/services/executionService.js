@@ -8,14 +8,20 @@ function assertId(value, label) {
 
 export async function startTestRun(testCaseId, payload) {
   assertId(testCaseId, 'test case ID')
-  const response = await apiClient.post(`/api/test-cases/${encodeURIComponent(testCaseId)}/runs`, payload)
+  const response = await apiClient.post(`/api/test-cases/${encodeURIComponent(testCaseId)}/runs`, {
+    sprint_id: payload.sprintId ?? null,
+    executed_by: payload.executedBy ?? '',
+  })
   return response.data
 }
 
 export async function saveTestRunResults(testRunId, results) {
   assertId(testRunId, 'test run ID')
-  const response = await apiClient.put(`/api/test-runs/${encodeURIComponent(testRunId)}/results`, { results })
-  return response.data
+  const responses = await Promise.all(results.map((result) => apiClient.put(
+    `/api/test-runs/${encodeURIComponent(testRunId)}/steps/${encodeURIComponent(result.testStepId)}/result`,
+    { status: result.status, actual_result: result.actualResult ?? '' },
+  )))
+  return responses.at(-1)?.data
 }
 
 export async function getSprintBoard(sprintId) {

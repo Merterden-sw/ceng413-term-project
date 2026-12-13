@@ -98,3 +98,13 @@ Template:
 - **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/pages/TestExecution.jsx`, `frontend/src/pages/Board.jsx`, `frontend/src/pages/History.jsx`, `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/services/executionService.js`, `frontend/src/App.jsx`, `frontend/src/components/Sidebar.jsx`, `frontend/src/index.css`
 - **What I changed / checked:** I added routes and screens for test case/step management, sprint management, test execution, a status board and project history. Each screen uses a separate API service boundary and reuses the live Project/Requirement data already integrated by Sueda. I checked the production build and Git whitespace validation. Rubina's API endpoints are not in the shared backend branch yet, so live save/list testing must be repeated when they are merged.
 - **Mistake the AI made:** It initially imported the unused `ListPlus` icon in `TestCases.jsx`. I removed it before the next validation run.
+
+---
+
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Integrate Rubina's `feature/backend-testing` API implementation with the Test Management frontend.
+- **Files:** `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/services/executionService.js`, `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/pages/Board.jsx`, `frontend/src/pages/History.jsx`
+- **What I changed / checked:** I merged Rubina's backend branch, compared its actual routes and snake_case request/response fields with the frontend, and changed the frontend to use the one-at-a-time link, step, sprint-requirement and step-result endpoints. I ran the frontend production build and Git whitespace checks.
+- **Mistake the AI made:** The original frontend service assumed bulk `PUT` endpoints for saving steps, sprint requirements and all run results. Rubina's implemented API uses individual `POST`, `DELETE` and step-result `PUT` endpoints, so I corrected the service calls instead of relying on the original assumption.

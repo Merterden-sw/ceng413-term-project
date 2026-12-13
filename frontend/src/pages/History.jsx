@@ -28,7 +28,12 @@ function History() {
     setLoading(true)
     setError(null)
     getProjectHistory(projectId)
-      .then((records) => { if (!cancelled) setEntries(records) })
+      .then((records) => { if (!cancelled) setEntries(records.map((record) => ({
+        ...record,
+        entityType: record.entityType ?? record.entity_type,
+        entityId: record.entityId ?? record.entity_id,
+        createdAt: record.createdAt ?? record.created_at,
+      }))) })
       .catch((nextError) => { if (!cancelled) { setError(nextError); setEntries([]) } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }

@@ -9,12 +9,12 @@ function assertId(value, label) {
 function mapSprint(value) {
   return {
     id: value.id,
-    projectId: value.projectId,
+    projectId: value.projectId ?? value.project_id,
     name: value.name ?? '',
     goal: value.goal ?? '',
     status: value.status ?? 'planned',
-    startDate: value.startDate ?? '',
-    endDate: value.endDate ?? '',
+    startDate: value.startDate ?? value.start_date ?? '',
+    endDate: value.endDate ?? value.end_date ?? '',
     requirementIds: Array.isArray(value.requirementIds)
       ? value.requirementIds
       : (value.requirements ?? []).map((requirement) => requirement.id),
@@ -38,20 +38,36 @@ export async function getSprint(sprintId) {
 
 export async function createSprint(projectId, payload) {
   assertId(projectId, 'project ID')
-  const response = await apiClient.post(`/api/projects/${encodeURIComponent(projectId)}/sprints`, payload)
+  const response = await apiClient.post(`/api/projects/${encodeURIComponent(projectId)}/sprints`, {
+    name: payload.name,
+    goal: payload.goal ?? '',
+    status: payload.status,
+    start_date: payload.startDate ?? null,
+    end_date: payload.endDate ?? null,
+  })
   return mapSprint(response.data)
 }
 
 export async function updateSprint(sprintId, payload) {
   assertId(sprintId, 'sprint ID')
-  const response = await apiClient.patch(`/api/sprints/${encodeURIComponent(sprintId)}`, payload)
+  const response = await apiClient.patch(`/api/sprints/${encodeURIComponent(sprintId)}`, {
+    name: payload.name,
+    goal: payload.goal ?? '',
+    status: payload.status,
+    start_date: payload.startDate ?? null,
+    end_date: payload.endDate ?? null,
+  })
   return mapSprint(response.data)
 }
 
-export async function saveSprintRequirements(sprintId, requirementIds) {
+export async function syncSprintRequirements(sprintId, currentRequirementIds, nextRequirementIds) {
   assertId(sprintId, 'sprint ID')
-  const response = await apiClient.put(`/api/sprints/${encodeURIComponent(sprintId)}/requirements`, {
-    requirementIds: requirementIds.map(Number),
-  })
-  return mapSprint(response.data)
+  const currentIds = new Set(currentRequirementIds.map(String))
+  const nextIds = new Set(nextRequirementIds.map(String))
+  const additions = [...nextIds].filter((id) => !currentIds.has(id))
+  const removals = [...currentIds].filter((id) => !nextIds.has(id))
+  await Promise.all([
+    ...additions.map((requirementId) => apiClient.post(`/api/sprints/${encodeURIComponent(sprintId)}/requirements`, { requirement_id: Number(requirementId) })),
+    ...removals.map((requirementId) => apiClient.delete(`/api/sprints/${encodeURIComponent(sprintId)}/requirements/${encodeURIComponent(requirementId)}`)),
+  ])
 }

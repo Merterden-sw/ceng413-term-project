@@ -9,17 +9,17 @@ function assertId(value, label) {
 function mapStep(value) {
   return {
     id: value.id,
-    testCaseId: value.testCaseId,
+    testCaseId: value.testCaseId ?? value.test_case_id,
     position: value.position,
     action: value.action ?? '',
-    expectedResult: value.expectedResult ?? '',
+    expectedResult: value.expectedResult ?? value.expected_result ?? '',
   }
 }
 
 function mapTestCase(value) {
   return {
     id: value.id,
-    projectId: value.projectId,
+    projectId: value.projectId ?? value.project_id,
     title: value.title ?? '',
     description: value.description ?? '',
     preconditions: value.preconditions ?? '',
@@ -29,7 +29,7 @@ function mapTestCase(value) {
     requirements: value.requirements ?? [],
     steps: Array.isArray(value.steps) ? value.steps.map(mapStep) : undefined,
     stepCount: value.stepCount ?? value.steps?.length ?? 0,
-    archivedAt: value.archivedAt ?? null,
+    archivedAt: value.archivedAt ?? value.archived_at ?? null,
   }
 }
 
@@ -52,27 +52,31 @@ export async function createTestCase(projectId, payload) {
   assertId(projectId, 'project ID')
   const response = await apiClient.post(
     `/api/projects/${encodeURIComponent(projectId)}/test-cases`,
-    payload,
+    {
+      title: payload.title,
+      description: payload.description ?? '',
+      preconditions: payload.preconditions ?? '',
+    },
   )
   return mapTestCase(response.data)
 }
 
-export async function updateTestCase(testCaseId, payload) {
+export async function linkTestCaseRequirements(testCaseId, requirementIds) {
   assertId(testCaseId, 'test case ID')
-  const response = await apiClient.patch(`/api/test-cases/${encodeURIComponent(testCaseId)}`, payload)
-  return mapTestCase(response.data)
+  await Promise.all(requirementIds.map((requirementId) => apiClient.post(
+    `/api/test-cases/${encodeURIComponent(testCaseId)}/requirements`,
+    { requirement_id: Number(requirementId) },
+  )))
 }
 
 export async function saveTestSteps(testCaseId, steps) {
   assertId(testCaseId, 'test case ID')
-  const response = await apiClient.put(`/api/test-cases/${encodeURIComponent(testCaseId)}/steps`, {
-    steps: steps.map((step, index) => ({
-      id: step.id,
-      position: index,
+  const created = await Promise.all(steps.map((step, index) => apiClient.post(
+    `/api/test-cases/${encodeURIComponent(testCaseId)}/steps`, {
+      position: index + 1,
       action: step.action,
-      expectedResult: step.expectedResult,
-    })),
-  })
-  if (!Array.isArray(response.data)) throw new Error('The API returned invalid test steps.')
-  return response.data.map(mapStep)
+      expected_result: step.expectedResult,
+    },
+  )))
+  return created.map((response) => mapStep(response.data))
 }

@@ -9,7 +9,7 @@ import {
   createSprint,
   getSprint,
   listSprints,
-  saveSprintRequirements,
+  syncSprintRequirements,
   updateSprint,
 } from '../services/sprintService.js'
 
@@ -132,7 +132,7 @@ function Sprints() {
       const saved = editingSprint
         ? await updateSprint(editingSprint.id, payload)
         : await createSprint(selectedProjectId, payload)
-      await saveSprintRequirements(saved.id, form.requirementIds)
+      await syncSprintRequirements(saved.id, editingSprint?.requirementIds ?? [], form.requirementIds)
       closeModal()
       await loadSprints()
     } catch (nextError) {
