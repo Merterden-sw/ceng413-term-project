@@ -2095,6 +2095,195 @@ a:focus-visible {
   white-space: nowrap;
 }
 
+.execution-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.execution-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.42fr) minmax(220px, 0.58fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #eaedf3;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: var(--panel-shadow);
+}
+
+.execution-card {
+  overflow: hidden;
+  border: 1px solid #eaedf3;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--panel-shadow);
+}
+
+.execution-card header,
+.execution-card footer {
+  padding: 18px 20px;
+}
+
+.board-page,
+.history-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.board-controls,
+.history-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #eaedf3;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: var(--panel-shadow);
+}
+
+.history-controls {
+  grid-template-columns: minmax(180px, 0.5fr);
+}
+
+.sprint-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.board-column {
+  min-height: 240px;
+  padding: 12px;
+  border: 1px solid #e6eaf1;
+  border-radius: 10px;
+  background: #eef1f6;
+}
+
+.board-column header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 2px 11px;
+}
+
+.board-column h2 {
+  margin: 0;
+  color: #5d687d;
+  font-size: 11px;
+}
+
+.board-column header span {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  color: #69758b;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.board-column--verified { background: #eef8f3; }
+.board-column--failed { background: #fff2f1; }
+
+.board-card {
+  margin-bottom: 9px;
+  padding: 12px;
+  border: 1px solid #e4e9f0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(23 32 51 / 3%);
+}
+
+.board-card small { color: #7772d4; font-size: 8px; font-weight: 650; }
+.board-card h3 { margin: 5px 0 0; color: #38445a; font-size: 11px; line-height: 1.4; }
+.board-card p { margin: 5px 0 0; color: #8993a5; font-size: 9px; }
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #eaedf3;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--panel-shadow);
+}
+
+.history-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.history-entry:last-child { border-bottom: 0; }
+.history-icon { display: grid; width: 32px; height: 32px; place-items: center; color: #6560c9; border-radius: 8px; background: #f0efff; }
+.history-entry h2 { margin: 0; color: #47536a; font-size: 11px; font-weight: 650; text-transform: capitalize; }
+.history-entry p { margin: 4px 0 0; color: #8993a5; font-size: 10px; }
+
+.execution-card header {
+  border-bottom: 1px solid #edf0f5;
+}
+
+.execution-card h2 {
+  margin: 0;
+  color: #2b354b;
+  font-size: 14px;
+}
+
+.execution-card header p,
+.execution-step p {
+  margin: 5px 0 0;
+  color: #8993a5;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.execution-step-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.execution-step {
+  display: grid;
+  grid-template-columns: 22px minmax(150px, 1fr) 125px minmax(160px, 0.7fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.execution-step strong {
+  color: #4c576d;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.execution-status select,
+.execution-note {
+  width: 100%;
+  min-height: 35px;
+  padding: 0 9px;
+  color: #47536a;
+  border: 1px solid #e5e9f0;
+  border-radius: 7px;
+  outline: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
+.execution-card footer {
+  display: flex;
+  justify-content: flex-end;
+  background: #fbfcfe;
+}
+
 .linked-records,
 .step-editor {
   display: flex;
@@ -2380,6 +2569,20 @@ a:focus-visible {
 
   .test-step-row {
     grid-template-columns: 22px minmax(0, 1fr) 30px;
+  }
+
+  .execution-controls,
+  .execution-step {
+    grid-template-columns: 1fr;
+  }
+
+  .sprint-board { grid-template-columns: 1fr; }
+
+  .board-controls,
+  .history-controls { grid-template-columns: 1fr; }
+
+  .execution-step .criterion-index {
+    grid-row: 1;
   }
 
   .test-step-row input:nth-of-type(2) {

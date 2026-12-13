@@ -6,12 +6,13 @@ import Projects from './pages/Projects.jsx'
 import Requirements from './pages/Requirements.jsx'
 import TestCases from './pages/TestCases.jsx'
 import Sprints from './pages/Sprints.jsx'
+import TestExecution from './pages/TestExecution.jsx'
+import Board from './pages/Board.jsx'
+import History from './pages/History.jsx'
 import PlaceholderPage from './components/PlaceholderPage.jsx'
 import WorkspaceDataProvider from './data/WorkspaceDataProvider.jsx'
 
 const placeholderDescriptions = {
-  'Test Execution': 'Record test runs and follow up on failed checks.',
-  History: 'Review recent changes across your ReqTrack workspace.',
 }
 
 function App() {
@@ -25,6 +26,9 @@ function App() {
           <Route path="requirements" element={<Requirements />} />
           <Route path="test-cases" element={<TestCases />} />
           <Route path="sprints" element={<Sprints />} />
+          <Route path="test-execution" element={<TestExecution />} />
+          <Route path="board" element={<Board />} />
+          <Route path="history" element={<History />} />
           {Object.entries(placeholderDescriptions).map(([pageName, description]) => (
             <Route
               key={pageName}
