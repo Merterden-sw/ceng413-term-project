@@ -94,7 +94,7 @@ Template:
 ### 2026-12-14 · Zeynep · `feature/frontend-testing`
 
 - **Tool:** Codex (OpenAI)
-- **Task:** Start the Test Case and ordered Test Step frontend flow (FR-09 … FR-13), using the current frontend layout and the existing real Project/Requirement data.
-- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/services/testCaseService.js`, `frontend/src/App.jsx`, `frontend/src/index.css`
-- **What I changed / checked:** I added the Test Cases route, project selector, searchable list, create/edit form, requirement selection and ordered step editor. I also added a separate service layer for the Test Case endpoints and checked the production build and Git whitespace validation. The Test Case API itself is not in the shared backend branch yet, so live save/list testing must be repeated when Rubina merges it.
+- **Task:** Start the Test Case/Test Step and Sprint frontend flows (FR-09 … FR-17), using the current frontend layout and the existing real Project/Requirement data.
+- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/App.jsx`, `frontend/src/index.css`
+- **What I changed / checked:** I added the Test Cases and Sprints routes, project selectors, searchable lists, create/edit forms, requirement selection and an ordered Test Step editor. I also added separate service layers for the Test Case and Sprint endpoints and checked the production build and Git whitespace validation. The Test Case and Sprint APIs themselves are not in the shared backend branch yet, so live save/list testing must be repeated when Rubina merges them.
 - **Mistake the AI made:** It initially imported the unused `ListPlus` icon in `TestCases.jsx`. I removed it before the next validation run.

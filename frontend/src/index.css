@@ -2055,6 +2055,46 @@ a:focus-visible {
   background: #e7f7f7;
 }
 
+.sprint-card {
+  grid-template-columns: minmax(0, 1.5fr) minmax(175px, 0.8fr) 110px auto;
+}
+
+.entity-icon--sprint {
+  color: #80713a;
+  background: #fff7df;
+}
+
+.sprint-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  color: #66748b;
+  border-radius: 5px;
+  background: #f0f2f6;
+  font-size: 9px;
+  font-weight: 630;
+  text-transform: capitalize;
+}
+
+.sprint-status--active {
+  color: #397bb2;
+  background: #eaf5ff;
+}
+
+.sprint-status--completed {
+  color: #26815f;
+  background: #e9f7f0;
+}
+
+.sprint-dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #7d8799;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .linked-records,
 .step-editor {
   display: flex;
@@ -2324,6 +2364,14 @@ a:focus-visible {
 @media (max-width: 760px) {
   .test-case-card {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sprint-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sprint-card .entity-primary {
+    grid-column: 1 / -1;
   }
 
   .test-case-card .entity-primary {
