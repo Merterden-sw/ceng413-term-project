@@ -7,16 +7,19 @@ The project aims to help teams manage software requirements, organize developmen
 ## Technology Stack
 
 ### Frontend
+
 - React
 - Vite
 - Tailwind CSS
 
 ### Backend
+
 - Node.js
 - Express.js
 - PostgreSQL
 
 ### Testing and DevOps
+
 - Jest
 - Supertest
 - Docker
@@ -93,11 +96,11 @@ docker compose ps
 
 The application services are:
 
-| Service | Description | Port |
-|---|---|---|
-| Frontend | React application served by Nginx | 8081 |
-| Backend | Express REST API | 8080 (internal) |
-| PostgreSQL | Database service | 5432 (internal) |
+| Service    | Description                       | Port            |
+| ---------- | --------------------------------- | --------------- |
+| Frontend   | React application served by Nginx | 8081            |
+| Backend    | Express REST API                  | 8080 (internal) |
+| PostgreSQL | Database service                  | 5432 (internal) |
 
 Open the frontend:
 
@@ -233,6 +236,32 @@ Workflow configuration:
 ## Contributors
 
 This project is developed collaboratively by the CENG413 term project team.
+
+## Deployment
+
+ReqTrack is deployed on VibeHub using separate frontend and backend services.
+
+- **Frontend:** React application served by Nginx.
+- **Backend:** Node.js and Express REST API.
+- **Database:** PostgreSQL managed through the VibeHub environment.
+- **Reverse Proxy:** Nginx forwards `/api/*` requests to the backend service.
+- **Health Checks:** The frontend and backend services use configured health-check endpoints.
+
+## Live Demo
+
+The application is available at:
+
+https://ceng413-220218033-reqtrack.okan-uni.atptech.services
+
+## Contributors
+
+Developed collaboratively by the CENG413 Software Quality Standards project team:
+
+- **Sueda Yaşar:** Frontend development.
+- **Mert Erden:** Backend development and database.
+- **Rubina:** Backend business logic and testing.
+- **Zeynep:** Frontend test management and UI.
+- **Sudenur Yanık:** DevOps, security, CI/CD and quality assurance.
 
 ## License
 
