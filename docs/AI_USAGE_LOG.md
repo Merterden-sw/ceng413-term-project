@@ -108,3 +108,13 @@ Template:
 - **Files:** `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/services/executionService.js`, `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/pages/Board.jsx`, `frontend/src/pages/History.jsx`
 - **What I changed / checked:** I merged Rubina's backend branch, compared its actual routes and snake_case request/response fields with the frontend, and changed the frontend to use the Test Case, Sprint, Board, History and batch test-result endpoints. I ran the frontend production build and Git whitespace checks.
 - **Mistake the AI made:** The original frontend service assumed bulk `PUT` endpoints for saving steps and sprint requirements. Rubina's implemented API uses individual `POST` and `DELETE` calls for those resources, so I corrected the service calls instead of relying on the original assumption.
+
+---
+
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Complete the required Test Case copy flow in the frontend.
+- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/services/testCaseService.js`
+- **What I changed / checked:** I added a Copy action to the Test Case list and connected it to Rubina's clone endpoint, which copies the selected case with its linked requirements and ordered steps.
+- **Mistake the AI made:** The first Test Case screen supported creation, requirement linking and ordered steps but did not expose the already-implemented backend clone action. I checked the course requirement again and added the missing user interface action.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardCheck, Plus, Save, X } from 'lucide-react'
+import { ClipboardCheck, Copy, Plus, Save, X } from 'lucide-react'
 import EmptyState from '../components/EmptyState.jsx'
 import ManagementToolbar from '../components/ManagementToolbar.jsx'
 import Modal from '../components/Modal.jsx'
@@ -7,6 +7,7 @@ import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/Ap
 import useWorkspaceData from '../data/useWorkspaceData.js'
 import {
   createTestCase,
+  cloneTestCase,
   linkTestCaseRequirements,
   listTestCases,
   saveTestSteps,
@@ -97,6 +98,19 @@ function TestCases() {
     }))
   }
 
+  async function copyTestCase(testCase) {
+    setSaving(true)
+    setError(null)
+    try {
+      await cloneTestCase(testCase.id)
+      await loadCases()
+    } catch (nextError) {
+      setError(nextError)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     if (!form.title.trim()) {
@@ -164,6 +178,9 @@ function TestCases() {
               </div>
               <span className="entity-detail-count">{testCase.stepCount} steps</span>
               <span className="entity-detail-count">{testCase.requirementIds.length} requirements</span>
+              <div className="entity-actions">
+                <button className="icon-button" type="button" aria-label={`Copy ${testCase.title}`} disabled={saving} onClick={() => copyTestCase(testCase)}><Copy size={16} /></button>
+              </div>
             </article>
           ))}
         </section>

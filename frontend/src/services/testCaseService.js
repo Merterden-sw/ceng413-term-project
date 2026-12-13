@@ -80,3 +80,9 @@ export async function saveTestSteps(testCaseId, steps) {
   )))
   return created.map((response) => mapStep(response.data))
 }
+
+export async function cloneTestCase(testCaseId) {
+  assertId(testCaseId, 'test case ID')
+  const response = await apiClient.post(`/api/test-cases/${encodeURIComponent(testCaseId)}/clone`)
+  return mapTestCase(response.data)
+}
