@@ -4,6 +4,7 @@ const { findSprint } = require('./sprints');
 const { findTestCase, listTestSteps } = require('./testCases');
 const { deriveTestRunStatus, deriveRequirementStatus } = require('./statusCalculator');
 const { logActivity } = require('./activity');
+
 const RESULT_STATUSES = ['not_run', 'passed', 'failed', 'blocked'];
 
 async function computeRunSummary(db, testRunId) {
@@ -251,13 +252,119 @@ async function recordStepResultInDb(
   }
 }
 
+async function recordStepResultsInDb(pool, testRunId, results) {
+  if (!Array.isArray(results) || results.length === 0) {
+    throw badRequest('results must be a non-empty array');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: runRows } = await client.query(
+      `SELECT tr.*, tc.project_id
+       FROM test_runs tr
+       JOIN test_cases tc ON tc.id = tr.test_case_id
+       WHERE tr.id = $1`,
+      [testRunId],
+    );
+    if (runRows.length === 0) throw notFound('Test run');
+    const run = runRows[0];
+
+    const validSteps = await listTestSteps(client, run.test_case_id);
+    const validStepIds = new Set(validSteps.map((s) => Number(s.id)));
+
+    const appliedSteps = [];
+    for (const item of results) {
+      const rawStepId = item.testStepId ?? item.test_step_id;
+      const stepId = Number(rawStepId);
+      if (!Number.isInteger(stepId) || stepId <= 0 || !validStepIds.has(stepId)) {
+        throw badRequest('Test step does not belong to this test run test case');
+      }
+
+      const status = item.status;
+      if (!RESULT_STATUSES.includes(status)) {
+        throw badRequest(`Invalid step status: ${status}`);
+      }
+
+      const actualResult = item.actualResult ?? item.actual_result ?? '';
+      const evidencePath = item.evidencePath ?? item.evidence_path ?? null;
+
+      await client.query(
+        `INSERT INTO test_step_results (test_run_id, test_step_id, status, actual_result, evidence_path, updated_at)
+         VALUES ($1, $2, $3, $4, $5, now())
+         ON CONFLICT (test_run_id, test_step_id)
+         DO UPDATE SET
+           status = EXCLUDED.status,
+           actual_result = EXCLUDED.actual_result,
+           evidence_path = EXCLUDED.evidence_path,
+           updated_at = now()`,
+        [testRunId, stepId, status, String(actualResult), evidencePath],
+      );
+
+      appliedSteps.push({ testStepId: stepId, status });
+    }
+
+    const summary = await computeRunSummary(client, testRunId);
+    const isTerminal =
+      summary.derived_status === 'passed' || summary.derived_status === 'failed';
+
+    await client.query(
+      `UPDATE test_runs
+       SET finished_at = CASE WHEN $2 THEN COALESCE(finished_at, now()) ELSE NULL END
+       WHERE id = $1`,
+      [testRunId, isTerminal],
+    );
+
+    const { rows: linkedReqs } = await client.query(
+      'SELECT requirement_id FROM requirement_test_cases WHERE test_case_id = $1',
+      [run.test_case_id],
+    );
+
+    const updatedRequirements = [];
+    for (const row of linkedReqs) {
+      const reqStatus = await computeRequirementDerivedStatus(client, row.requirement_id);
+      updatedRequirements.push(reqStatus);
+    }
+
+    await logActivity(client, {
+      projectId: run.project_id,
+      entityType: 'test_run',
+      entityId: testRunId,
+      action: 'results_saved',
+      details: {
+        testCaseId: run.test_case_id,
+        steps: appliedSteps,
+        runStatus: summary.derived_status,
+        requirements: updatedRequirements.map((r) => ({
+          id: r.requirement_id,
+          status: r.derived_status,
+        })),
+      },
+    });
+
+    await client.query('COMMIT');
+    const refreshedRun = await computeRunSummary(pool, testRunId);
+    return {
+      run: refreshedRun,
+      requirements: updatedRequirements,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function getSprintBoard(db, sprintId) {
   const sprint = await findSprint(db, sprintId);
 
   const { rows: reqRows } = await db.query(
-    `SELECT r.*
+    `SELECT r.*, e.title AS epic_title
      FROM sprint_requirements sr
      JOIN requirements r ON r.id = sr.requirement_id
+     LEFT JOIN epics e ON e.id = r.epic_id
      WHERE sr.sprint_id = $1
      ORDER BY r.number ASC, r.id ASC`,
     [sprintId],
@@ -269,22 +376,38 @@ async function getSprintBoard(db, sprintId) {
     verified: [],
   };
 
-  const items = [];
+  const requirements = [];
   for (const req of reqRows) {
     const statusInfo = await computeRequirementDerivedStatus(db, req.id);
+    const epicTitle = req.epic_title ?? '';
+    const key = req.key ?? (req.number ? `REQ-${req.number}` : `REQ-${req.id}`);
     const card = {
       ...req,
+      key,
+      epicTitle,
+      epic_title: epicTitle,
+      status: statusInfo.derived_status,
       derived_status: statusInfo.derived_status,
       test_cases: statusInfo.test_cases,
     };
-    items.push(card);
+    requirements.push(card);
     columns[statusInfo.derived_status].push(card);
   }
 
   return {
     sprint,
     columns,
-    items,
+    items: requirements,
+    requirements,
+  };
+}
+
+function mapHistoryRow(row) {
+  return {
+    ...row,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    createdAt: row.created_at,
   };
 }
 
@@ -301,7 +424,7 @@ async function listProjectHistory(db, projectId, { entityType, limit = 50 } = {}
        LIMIT $3`,
       [projectId, entityType, safeLimit],
     );
-    return rows;
+    return rows.map(mapHistoryRow);
   }
 
   const { rows } = await db.query(
@@ -312,7 +435,7 @@ async function listProjectHistory(db, projectId, { entityType, limit = 50 } = {}
      LIMIT $2`,
     [projectId, safeLimit],
   );
-  return rows;
+  return rows.map(mapHistoryRow);
 }
 
 module.exports = {
@@ -322,6 +445,7 @@ module.exports = {
   computeRequirementDerivedStatus,
   createTestRunInDb,
   recordStepResultInDb,
+  recordStepResultsInDb,
   getSprintBoard,
   listProjectHistory,
 };
