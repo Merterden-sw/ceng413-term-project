@@ -80,7 +80,6 @@ Template:
 - **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
 - **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.
 
-
 ---
 
 ### 2026-12-14 · Rubina Erin · `feature/backend-testing`
@@ -92,3 +91,10 @@ Template:
 - **Mistakes the AI made:**
   1. In `executions.js`, it initially imported `findSprint` from `./lookups` instead of `./sprints` and forgot to define the `RESULT_STATUSES` constant before exporting it, causing `TypeError` and `ReferenceError` failures during test runs. I fixed the import path and added the constant definition.
   2. When adding unit tests, a duplicate `tests/statusCalculator.test.js` file was created at the wrong directory depth (`../../src/...` instead of `tests/unit/`), failing module resolution. I removed the duplicate file with `git rm` and verified all 7 suites passed.
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Start the Test Case and ordered Test Step frontend flow (FR-09 … FR-13), using the current frontend layout and the existing real Project/Requirement data.
+- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/services/testCaseService.js`, `frontend/src/App.jsx`, `frontend/src/index.css`
+- **What I changed / checked:** I added the Test Cases route, project selector, searchable list, create/edit form, requirement selection and ordered step editor. I also added a separate service layer for the Test Case endpoints and checked the production build and Git whitespace validation. The Test Case API itself is not in the shared backend branch yet, so live save/list testing must be repeated when Rubina merges it.
+- **Mistake the AI made:** It initially imported the unused `ListPlus` icon in `TestCases.jsx`. I removed it before the next validation run.
