@@ -80,7 +80,6 @@ Template:
 - **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
 - **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.
 
-
 ---
 
 ### 2026-12-14 · Rubina Erin · `feature/backend-testing`
@@ -92,3 +91,30 @@ Template:
 - **Mistakes the AI made:**
   1. In `executions.js`, it initially imported `findSprint` from `./lookups` instead of `./sprints` and forgot to define the `RESULT_STATUSES` constant before exporting it, causing `TypeError` and `ReferenceError` failures during test runs. I fixed the import path and added the constant definition.
   2. When adding unit tests, a duplicate `tests/statusCalculator.test.js` file was created at the wrong directory depth (`../../src/...` instead of `tests/unit/`), failing module resolution. I removed the duplicate file with `git rm` and verified all 7 suites passed.
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Build the Test Case/Test Step, Sprint, Test Execution, Sprint Board and History frontend flows (FR-09 … FR-24), using the current frontend layout and the existing real Project/Requirement data.
+- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/pages/TestExecution.jsx`, `frontend/src/pages/Board.jsx`, `frontend/src/pages/History.jsx`, `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/services/executionService.js`, `frontend/src/App.jsx`, `frontend/src/components/Sidebar.jsx`, `frontend/src/index.css`
+- **What I changed / checked:** I added routes and screens for test case/step management, sprint management, test execution, a status board and project history. Each screen uses a separate API service boundary and reuses the live Project/Requirement data already integrated by Sueda. I checked the production build and Git whitespace validation. Rubina's API endpoints are not in the shared backend branch yet, so live save/list testing must be repeated when they are merged.
+- **Mistake the AI made:** It initially imported the unused `ListPlus` icon in `TestCases.jsx`. I removed it before the next validation run.
+
+---
+
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Integrate Rubina's `feature/backend-testing` API implementation with the Test Management frontend.
+- **Files:** `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/services/executionService.js`, `frontend/src/pages/TestCases.jsx`, `frontend/src/pages/Sprints.jsx`, `frontend/src/pages/Board.jsx`, `frontend/src/pages/History.jsx`
+- **What I changed / checked:** I merged Rubina's backend branch, compared its actual routes and snake_case request/response fields with the frontend, and changed the frontend to use the Test Case, Sprint, Board, History and batch test-result endpoints. I ran the frontend production build and Git whitespace checks.
+- **Mistake the AI made:** The original frontend service assumed bulk `PUT` endpoints for saving steps and sprint requirements. Rubina's implemented API uses individual `POST` and `DELETE` calls for those resources, so I corrected the service calls instead of relying on the original assumption.
+
+---
+
+### 2026-12-14 · Zeynep · `feature/frontend-testing`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Complete the required Test Case copy flow in the frontend.
+- **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/services/testCaseService.js`
+- **What I changed / checked:** I added a Copy action to the Test Case list and connected it to Rubina's clone endpoint, which copies the selected case with its linked requirements and ordered steps.
+- **Mistake the AI made:** The first Test Case screen supported creation, requirement linking and ordered steps but did not expose the already-implemented backend clone action. I checked the course requirement again and added the missing user interface action.
