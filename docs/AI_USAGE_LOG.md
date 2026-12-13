@@ -79,3 +79,16 @@ Template:
 - **What I changed / checked:** I configured the local backend environment, verified database connectivity and manually completed 15 frontend-backend integration test scenarios. I tested project, epic, requirement and acceptance criteria operations, archiving, restoration, search, filtering, data persistence and dashboard statistics. I also verified the production build, lint and Git diff checks.
 - **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
 - **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.
+
+
+---
+
+### 2026-12-14 · Rubina Erin · `feature/backend-testing`
+
+- **Tool:** Gemini and GitHub Copilot
+- **Task:** Implement the backend business logic, REST APIs, and automated unit/integration tests for Test Cases, Test Steps, Requirement linking, Test Case cloning, Sprints, Test Execution runs, derived status calculation (`statusCalculator.js`), Sprint Board, and Project History, and align API responses with the frontend test/board/history screens.
+- **Files:** `backend/src/app.js`, `backend/src/routes/testCases.js`, `backend/src/routes/sprints.js`, `backend/src/routes/executions.js`, `backend/src/routes/board.js`, `backend/src/routes/history.js`, `backend/src/services/testCases.js`, `backend/src/services/sprints.js`, `backend/src/services/executions.js`, `backend/src/services/statusCalculator.js`, `backend/tests/unit/statusCalculator.test.js`, `backend/tests/api/workflow.test.js`, `backend/tests/api/edgeCases.test.js`
+- **What I changed / checked:** I verified all 49 Jest + Supertest unit, workflow, and edge-case tests (`7/7` test suites passing), inspected the frontend service/page contracts (`executionService.js`, `Board.jsx`, `History.jsx`, `TestExecution.jsx`) to add the bulk `PUT /api/test-runs/:id/results` endpoint and dual camelCase/snake_case response fields (`requirements`, `status`, `epicTitle`, `entityType`, `entityId`, `createdAt`), and merged PR #6 into `main`.
+- **Mistakes the AI made:**
+  1. In `executions.js`, it initially imported `findSprint` from `./lookups` instead of `./sprints` and forgot to define the `RESULT_STATUSES` constant before exporting it, causing `TypeError` and `ReferenceError` failures during test runs. I fixed the import path and added the constant definition.
+  2. When adding unit tests, a duplicate `tests/statusCalculator.test.js` file was created at the wrong directory depth (`../../src/...` instead of `tests/unit/`), failing module resolution. I removed the duplicate file with `git rm` and verified all 7 suites passed.
