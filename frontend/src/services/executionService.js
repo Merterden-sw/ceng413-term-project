@@ -17,11 +17,14 @@ export async function startTestRun(testCaseId, payload) {
 
 export async function saveTestRunResults(testRunId, results) {
   assertId(testRunId, 'test run ID')
-  const responses = await Promise.all(results.map((result) => apiClient.put(
-    `/api/test-runs/${encodeURIComponent(testRunId)}/steps/${encodeURIComponent(result.testStepId)}/result`,
-    { status: result.status, actual_result: result.actualResult ?? '' },
-  )))
-  return responses.at(-1)?.data
+  const response = await apiClient.put(`/api/test-runs/${encodeURIComponent(testRunId)}/results`, {
+    results: results.map((result) => ({
+      testStepId: result.testStepId,
+      status: result.status,
+      actualResult: result.actualResult ?? '',
+    })),
+  })
+  return response.data
 }
 
 export async function getSprintBoard(sprintId) {
