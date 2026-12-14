@@ -92,6 +92,10 @@ describe('Rubina workflow: test cases, steps, sprints, execution, board and hist
 
     expect(failStepRes.body.run.derived_status).toBe('failed');
     expect(failStepRes.body.requirements[0].derived_status).toBe('failed');
+    const failedRequirement = await request(app)
+      .get(`/api/requirements/${requirementId}`)
+      .expect(200);
+    expect(failedRequirement.body.status).toBe('failed');
 
     boardRes = await request(app)
       .get(`/api/sprints/${sprintId}/board`)
@@ -107,6 +111,10 @@ describe('Rubina workflow: test cases, steps, sprints, execution, board and hist
 
     expect(passStepRes.body.run.derived_status).toBe('passed');
     expect(passStepRes.body.requirements[0].derived_status).toBe('verified');
+    const verifiedRequirement = await request(app)
+      .get(`/api/requirements/${requirementId}`)
+      .expect(200);
+    expect(verifiedRequirement.body.status).toBe('verified');
 
     boardRes = await request(app)
       .get(`/api/sprints/${sprintId}/board`)

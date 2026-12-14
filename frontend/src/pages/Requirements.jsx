@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Archive,
   ArchiveRestore,
@@ -16,6 +16,12 @@ import Modal from '../components/Modal.jsx'
 import { ApiErrorNotice, ApiErrorState, ApiLoadingState } from '../components/ApiState.jsx'
 import useWorkspaceData from '../data/useWorkspaceData.js'
 import { REQUIREMENT_PRIORITIES } from '../data/requirementStatuses.js'
+
+const REQUIREMENT_STATUS_LABELS = {
+  waiting_for_tests: 'Waiting for tests',
+  failed: 'Failed',
+  verified: 'Verified',
+}
 
 const EMPTY_FORM = {
   title: '',
@@ -76,6 +82,10 @@ function Requirements() {
   const [actionError, setActionError] = useState(null)
   const [confirmError, setConfirmError] = useState(null)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    refreshWorkspaceData()
+  }, [refreshWorkspaceData])
 
   const projectById = useMemo(
     () => new Map(projects.map((project) => [String(project.id), project])),
@@ -442,7 +452,7 @@ function Requirements() {
                   {requirement.priority}
                 </span>
                 <span className={`requirement-status-badge${requirement.status ? ` requirement-status-badge--${requirement.status}` : ' requirement-status-badge--unavailable'}`}>
-                  {requirement.status ?? 'Status not provided'}
+                  {REQUIREMENT_STATUS_LABELS[requirement.status] ?? 'Waiting for tests'}
                 </span>
                 <div className="entity-actions">
                   <button

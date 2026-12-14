@@ -91,7 +91,8 @@ List item:
   "number": 4, "key": "REQ-4",
   "title": "User can reset password", "description": "", "priority": "high",
   "archivedAt": null, "createdAt": "...", "updatedAt": "...",
-  "acceptanceCriteriaCount": 2, "testCaseCount": 1
+  "acceptanceCriteriaCount": 2, "testCaseCount": 1,
+  "status": "waiting_for_tests"
 }
 ```
 
@@ -108,8 +109,10 @@ List item:
 }
 ```
 
-> Requirement status (verified / failed / waiting for tests) is calculated by
-> Rubina's execution logic and will be added to these responses later.
+The `status` field is included in requirement list and detail responses. It is
+calculated by Rubina's existing execution logic and has one of these values:
+`waiting_for_tests`, `failed`, or `verified`. It is updated when test execution
+results change.
 
 ## Acceptance criteria
 
