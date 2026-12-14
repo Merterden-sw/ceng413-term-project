@@ -28,7 +28,8 @@ function mapTestCase(value) {
       : (value.requirements ?? []).map((requirement) => requirement.id),
     requirements: value.requirements ?? [],
     steps: Array.isArray(value.steps) ? value.steps.map(mapStep) : undefined,
-    stepCount: value.stepCount ?? value.steps?.length ?? 0,
+    stepCount: Number(value.stepCount ?? value.step_count ?? value.steps?.length ?? 0),
+    requirementCount: Number(value.requirementCount ?? value.requirement_count ?? value.requirements?.length ?? 0),
     archivedAt: value.archivedAt ?? value.archived_at ?? null,
   }
 }
@@ -39,10 +40,7 @@ export async function listTestCases(projectId, { archived = 'false' } = {}) {
     params: { archived },
   })
   if (!Array.isArray(response.data)) throw new Error('The API returned an invalid test case list.')
-  // The collection endpoint deliberately returns the lightweight test-case rows.
-  // Load each detail record as well so the management cards can display their
-  // persisted step and linked-requirement totals.
-  return Promise.all(response.data.map((testCase) => getTestCase(testCase.id)))
+  return response.data.map(mapTestCase)
 }
 
 export async function getTestCase(testCaseId) {

@@ -55,6 +55,15 @@ describe('Rubina workflow: test cases, steps, sprints, execution, board and hist
       .send({ requirement_id: requirementId })
       .expect(201);
 
+    const testCaseList = await request(app)
+      .get(`/api/projects/${projectId}/test-cases`)
+      .expect(200);
+    expect(testCaseList.body[0]).toMatchObject({
+      id: testCaseId,
+      step_count: 2,
+      requirement_count: 1,
+    });
+
     const sprintRes = await request(app)
       .post(`/api/projects/${projectId}/sprints`)
       .send({ name: 'Sprint 1', goal: 'Verify login flow', status: 'active' })
@@ -65,6 +74,14 @@ describe('Rubina workflow: test cases, steps, sprints, execution, board and hist
       .post(`/api/sprints/${sprintId}/requirements`)
       .send({ requirement_id: requirementId })
       .expect(201);
+
+    const sprintList = await request(app)
+      .get(`/api/projects/${projectId}/sprints`)
+      .expect(200);
+    expect(sprintList.body[0]).toMatchObject({
+      id: sprintId,
+      requirement_count: 1,
+    });
 
     // Before execution, requirement should be waiting_for_tests on the board
     let boardRes = await request(app)

@@ -22,10 +22,11 @@ function validateDateRange(startDate, endDate) {
 async function listProjectSprints(db, projectId) {
   await findProject(db, projectId);
   const { rows } = await db.query(
-    `SELECT *
-     FROM sprints
-     WHERE project_id = $1
-     ORDER BY id DESC`,
+    `SELECT s.*,
+            (SELECT COUNT(*)::int FROM sprint_requirements sr WHERE sr.sprint_id = s.id) AS requirement_count
+     FROM sprints s
+     WHERE s.project_id = $1
+     ORDER BY s.id DESC`,
     [projectId],
   );
   return rows;

@@ -28,7 +28,7 @@ function mapSprint(value) {
       ? value.requirementIds
       : (value.requirements ?? []).map((requirement) => requirement.id),
     requirements: value.requirements ?? [],
-    requirementCount: value.requirementCount ?? value.requirements?.length ?? 0,
+    requirementCount: Number(value.requirementCount ?? value.requirement_count ?? value.requirements?.length ?? 0),
   }
 }
 
@@ -36,9 +36,7 @@ export async function listSprints(projectId) {
   assertId(projectId, 'project ID')
   const response = await apiClient.get(`/api/projects/${encodeURIComponent(projectId)}/sprints`)
   if (!Array.isArray(response.data)) throw new Error('The API returned an invalid sprint list.')
-  // The project list has sprint metadata only. Fetch the detail form of each
-  // sprint so requirement counts are calculated from the saved associations.
-  return Promise.all(response.data.map((sprint) => getSprint(sprint.id)))
+  return response.data.map(mapSprint)
 }
 
 export async function getSprint(sprintId) {

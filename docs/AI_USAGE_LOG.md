@@ -139,6 +139,18 @@ Template:
 - **What I changed / checked:** I identified that the project-level Test Case and Sprint list endpoints intentionally return lightweight records without nested steps or linked requirements. The frontend now fetches each detail record before rendering the list, so cards show their saved step and requirement counts. I also normalize API date values to `YYYY-MM-DD`, which makes both the list display and HTML date inputs work correctly. The frontend production build and Git whitespace validation passed.
 - **Mistake the AI made:** It first treated missing `stepCount` and `requirementCount` fields as an API mapping typo. Inspecting the real endpoint responses showed the counts were absent by design on list routes, so I changed the frontend data-loading strategy rather than inventing unavailable fields.
 
+---
+
+### 2026-12-14 · Zeynep · `feature/list-performance`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Remove the per-record API requests from the Test Case and Sprint list screens while preserving accurate saved counts.
+- **Files:** `backend/src/routes/testCases.js`, `backend/src/services/sprints.js`, `backend/tests/api/workflow.test.js`, `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/pages/TestCases.jsx`
+- **What I changed / checked:** I changed the project Test Case and Sprint list queries to return SQL-calculated step/linked-requirement and sprint-requirement counts. The frontend now maps those summary values in one request instead of fetching every record's detail endpoint. I added workflow assertions for the returned counts, checked the backend JavaScript syntax and completed the frontend production build and Git whitespace validation. The backend Jest workflow suite could not run locally because its required `reqtrack_test` PostgreSQL database was unavailable.
+- **Mistake the AI made:** The first optimization idea relied on loading every record detail with `Promise.all`, which fixed correctness but kept the N+1 network-request pattern. I replaced it with count fields calculated by the collection queries.
+
+---
+
 ## 2026-12-14 — Sueda Yaşar — Frontend Cleanup
 
 - **Branch:** feature/frontend-core
