@@ -177,7 +177,7 @@ function TestCases() {
                 </div>
               </div>
               <span className="entity-detail-count">{testCase.stepCount} steps</span>
-              <span className="entity-detail-count">{testCase.requirementIds.length} requirements</span>
+              <span className="entity-detail-count">{testCase.requirementCount} requirements</span>
               <div className="entity-actions">
                 <button className="icon-button" type="button" aria-label={`Copy ${testCase.title}`} disabled={saving} onClick={() => copyTestCase(testCase)}><Copy size={16} /></button>
               </div>

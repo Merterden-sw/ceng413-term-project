@@ -44,7 +44,9 @@ projectTestCases.get('/', async (req, res, next) => {
     const whereArchived = archivedCondition(archivedFilter, 'tc.archived_at');
 
     const { rows } = await pool.query(
-      `SELECT tc.*
+      `SELECT tc.*,
+              (SELECT COUNT(*)::int FROM test_steps ts WHERE ts.test_case_id = tc.id) AS step_count,
+              (SELECT COUNT(*)::int FROM requirement_test_cases rtc WHERE rtc.test_case_id = tc.id) AS requirement_count
        FROM test_cases tc
        WHERE tc.project_id = $1 AND ${whereArchived}
        ORDER BY tc.id DESC`,
