@@ -128,3 +128,13 @@ Template:
 - **What I changed / checked:** I manually verified the complete requirement status transition from Waiting for tests to Failed and then Verified using a real backend connection and sample test execution results. I checked the linked test case count, verified requirement count and status distribution on the dashboard. The AI-assisted development session also reported 49 passing backend tests and successful frontend build and lint checks.
 - **Mistake the AI made:** The initial automated test attempt failed because the required PostgreSQL test database did not exist. The missing local test database was created before rerunning the tests.
 - **Limitations:** During manual integration testing, incorrect counters were identified on the Test Cases and Sprints screens. Sprint dates were also displayed in raw UTC format and were missing from the edit form. These issues were identified but not modified as part of this task. Production deployment has not yet been verified.
+
+---
+
+### 2026-12-14 · Zeynep · `feature/frontend-testing-fixes`
+
+- **Tool:** Codex (OpenAI)
+- **Task:** Correct Test Case and Sprint list counters and make PostgreSQL sprint dates display and edit correctly after the frontend/backend integration.
+- **Files:** `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`
+- **What I changed / checked:** I identified that the project-level Test Case and Sprint list endpoints intentionally return lightweight records without nested steps or linked requirements. The frontend now fetches each detail record before rendering the list, so cards show their saved step and requirement counts. I also normalize API date values to `YYYY-MM-DD`, which makes both the list display and HTML date inputs work correctly. The frontend production build and Git whitespace validation passed.
+- **Mistake the AI made:** It first treated missing `stepCount` and `requirementCount` fields as an API mapping typo. Inspecting the real endpoint responses showed the counts were absent by design on list routes, so I changed the frontend data-loading strategy rather than inventing unavailable fields.

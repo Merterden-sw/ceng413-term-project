@@ -39,7 +39,10 @@ export async function listTestCases(projectId, { archived = 'false' } = {}) {
     params: { archived },
   })
   if (!Array.isArray(response.data)) throw new Error('The API returned an invalid test case list.')
-  return response.data.map(mapTestCase)
+  // The collection endpoint deliberately returns the lightweight test-case rows.
+  // Load each detail record as well so the management cards can display their
+  // persisted step and linked-requirement totals.
+  return Promise.all(response.data.map((testCase) => getTestCase(testCase.id)))
 }
 
 export async function getTestCase(testCaseId) {
