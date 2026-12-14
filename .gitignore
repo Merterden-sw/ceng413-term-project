@@ -16,4 +16,4 @@ build/
 # Personal agent configuration
 .cursor/
 .cursorrules
-.vibehub/
+.vibehub/.DS_Store

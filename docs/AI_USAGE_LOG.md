@@ -80,6 +80,15 @@ Template:
 - **Mistake the AI made:** The AI attempted to access the frontend at localhost:5173 while the Vite development server was not running. Therefore, it could not complete browser-based integration testing. I started the frontend server manually and verified the integration through the actual user interface and API responses.
 - **Limitation:** Requirement verification status depends on the pending test execution API. Concurrent backend requests and production deployment have not yet been tested.
 
+### 2026-12-13 · Sudenur Yanık · `feature/devops-quality`
+
+- **Tool:** ChatGPT (OpenAI)
+- **Task:** Configure DevOps and security infrastructure for ReqTrack, including Dockerfiles, Docker Compose, non-root containers, GitHub Actions CI, Gitleaks secret scanning, Trivy vulnerability scanning, health checks, Nginx reverse proxy, and VibeHub deployment.
+- **Files:** `backend/Dockerfile`, `backend/.dockerignore`, `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `docker-compose.yml`, `.github/workflows/ci.yml`, `.gitignore`, `README.md`
+- **What I changed / checked:** Reviewed and adapted the generated configurations to the existing project structure. Built and ran the backend, frontend and PostgreSQL services with Docker Compose. Verified backend and frontend health checks, API connectivity, non-root container users and image vulnerability scans. Configured GitHub Actions for backend tests, frontend lint/build and secret scanning. Deployed the API and UI services on VibeHub, configured environment variables and health checks, and verified the live application by creating a project, an epic and a requirement. Confirmed that the public API returned the persisted project data.
+- **Mistake the AI made:** The initial Nginx reverse proxy configuration used `backend:8080`, which was the Docker Compose service name. VibeHub used the service name `reqtrack-api`, so the proxy target was updated to `reqtrack-api:8080` before deployment. The initial VibeHub health-check paths also used `/healthz` and `/readyz`, which were not implemented by the application. I corrected them to `/health/live` and `/health`.
+- **Additional check:** The first VibeHub deployment attempt for the UI returned a `Failed to fetch` message even though the frontend pod was healthy and returned HTTP 200. I inspected the service logs and verified the public application and API separately.
+
 ---
 
 ### 2026-12-14 · Rubina Erin · `feature/backend-testing`
