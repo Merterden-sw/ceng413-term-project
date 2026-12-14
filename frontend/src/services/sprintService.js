@@ -6,6 +6,15 @@ function assertId(value, label) {
   }
 }
 
+function toDateInputValue(value) {
+  if (!value) return ''
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toISOString().slice(0, 10)
+}
+
 function mapSprint(value) {
   return {
     id: value.id,
@@ -13,8 +22,8 @@ function mapSprint(value) {
     name: value.name ?? '',
     goal: value.goal ?? '',
     status: value.status ?? 'planned',
-    startDate: value.startDate ?? value.start_date ?? '',
-    endDate: value.endDate ?? value.end_date ?? '',
+    startDate: toDateInputValue(value.startDate ?? value.start_date),
+    endDate: toDateInputValue(value.endDate ?? value.end_date),
     requirementIds: Array.isArray(value.requirementIds)
       ? value.requirementIds
       : (value.requirements ?? []).map((requirement) => requirement.id),
@@ -27,7 +36,9 @@ export async function listSprints(projectId) {
   assertId(projectId, 'project ID')
   const response = await apiClient.get(`/api/projects/${encodeURIComponent(projectId)}/sprints`)
   if (!Array.isArray(response.data)) throw new Error('The API returned an invalid sprint list.')
-  return response.data.map(mapSprint)
+  // The project list has sprint metadata only. Fetch the detail form of each
+  // sprint so requirement counts are calculated from the saved associations.
+  return Promise.all(response.data.map((sprint) => getSprint(sprint.id)))
 }
 
 export async function getSprint(sprintId) {
