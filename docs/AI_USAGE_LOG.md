@@ -148,3 +148,23 @@ Template:
 - **Files:** `backend/src/routes/testCases.js`, `backend/src/services/sprints.js`, `backend/tests/api/workflow.test.js`, `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`, `frontend/src/pages/TestCases.jsx`
 - **What I changed / checked:** I changed the project Test Case and Sprint list queries to return SQL-calculated step/linked-requirement and sprint-requirement counts. The frontend now maps those summary values in one request instead of fetching every record's detail endpoint. I added workflow assertions for the returned counts, checked the backend JavaScript syntax and completed the frontend production build and Git whitespace validation. The backend Jest workflow suite could not run locally because its required `reqtrack_test` PostgreSQL database was unavailable.
 - **Mistake the AI made:** The first optimization idea relied on loading every record detail with `Promise.all`, which fixed correctness but kept the N+1 network-request pattern. I replaced it with count fields calculated by the collection queries.
+
+---
+
+## 2026-12-14 — Sueda Yaşar — Frontend Cleanup
+
+- **Branch:** feature/frontend-core
+- **AI Tool:** ChatGPT
+- **Task:** Final frontend review and code cleanup.
+- **Changes:** Fixed the missing Board page title in MainLayout.jsx.
+  Removed unused WorkspaceDataRepository.js and mockData.js files.
+- **Verification:** Production build passed. Lint completed with
+  0 errors and 11 existing warnings. Board and Dashboard pages
+  were manually tested using live backend data.
+- **Issue encountered:** The initial browser test returned a 502
+  error because the backend was not running. Starting the backend
+  resolved the issue.
+- **Limitations:** Existing React useEffect warnings remain.
+  Production deployment has not been verified.
+- **Mistake the AI made:** Initially suggested testing the frontend
+  without starting the backend, which resulted in a 502 error.
