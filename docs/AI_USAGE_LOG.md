@@ -27,8 +27,11 @@ Template:
   Project, Epic, Requirement and Acceptance Criteria APIs (FR-01 … FR-08) with
   Jest + Supertest tests and `docs/API.md`.
 - **Files:** everything under `backend/`, `docs/API.md`
-- **What I changed / checked:** _Mert: fill in after reviewing — e.g. what you
-  renamed, simplified or tested by hand, and which files you can explain._
+- **What I changed / checked:** I went through every backend file with an explanation
+  (routes, schema, transactions, validation, health check). I ran all 49 backend tests
+  on my own Mac with a local PostgreSQL 16 and they passed. I started the API locally
+  and created a project, an epic and a requirement with curl, and checked that the
+  requirement got the key REQ-1 and the status waiting_for_tests.
 - **Mistakes the AI made:**
   1. In the first version of "unarchive epic" it read the epic's `archived_at`
      into JavaScript and compared it back in SQL. JavaScript dates keep
