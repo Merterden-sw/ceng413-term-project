@@ -79,6 +79,7 @@ function TestExecution() {
     try {
       const testRun = await startTestRun(selectedCase.id, { executedBy: '' })
       await saveTestRunResults(testRun.id, results)
+      await refreshWorkspaceData()
       setSelectedId('')
       setSelectedCase(null)
       setResults([])

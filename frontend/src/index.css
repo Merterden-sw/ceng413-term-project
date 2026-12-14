@@ -719,6 +719,27 @@ a:focus-visible {
   background: #f0ba72;
 }
 
+.status-dot--waiting_for_tests {
+  background: #72a8e8;
+}
+
+.status-dot--failed {
+  background: #dc6b72;
+}
+
+.status-dot--verified {
+  background: #4bb58a;
+}
+
+.status-distribution {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+}
+
 .status-label {
   overflow: hidden;
   color: #69758b;
@@ -2407,6 +2428,21 @@ a:focus-visible {
 .requirement-status-badge--changes_requested {
   color: #b77c28;
   background: #fff5e4;
+}
+
+.requirement-status-badge--waiting_for_tests {
+  color: #397bb2;
+  background: #eaf5ff;
+}
+
+.requirement-status-badge--failed {
+  color: #ad4247;
+  background: #fff0f0;
+}
+
+.requirement-status-badge--verified {
+  color: #26815f;
+  background: #e9f7f0;
 }
 
 .requirement-details {

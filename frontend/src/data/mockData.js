@@ -78,7 +78,7 @@ export const initialRequirements = [
     projectId: 'project-customer-portal',
     epicId: 'epic-customer-onboarding',
     priority: 'Medium',
-    status: REQUIREMENT_STATUS.IN_REVIEW,
+    status: REQUIREMENT_STATUS.WAITING_FOR_TESTS,
     acceptanceCriteria: [
       {
         id: 'criterion-customer-profile-1',
@@ -99,7 +99,7 @@ export const initialRequirements = [
     projectId: 'project-mobile-banking',
     epicId: 'epic-account-security',
     priority: 'High',
-    status: REQUIREMENT_STATUS.DRAFT,
+    status: REQUIREMENT_STATUS.VERIFIED,
     acceptanceCriteria: [
       {
         id: 'criterion-biometric-login-1',

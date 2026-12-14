@@ -91,6 +91,7 @@ Template:
 - **Mistakes the AI made:**
   1. In `executions.js`, it initially imported `findSprint` from `./lookups` instead of `./sprints` and forgot to define the `RESULT_STATUSES` constant before exporting it, causing `TypeError` and `ReferenceError` failures during test runs. I fixed the import path and added the constant definition.
   2. When adding unit tests, a duplicate `tests/statusCalculator.test.js` file was created at the wrong directory depth (`../../src/...` instead of `tests/unit/`), failing module resolution. I removed the duplicate file with `git rm` and verified all 7 suites passed.
+
 ### 2026-12-14 · Zeynep · `feature/frontend-testing`
 
 - **Tool:** Codex (OpenAI)
@@ -118,3 +119,12 @@ Template:
 - **Files:** `frontend/src/pages/TestCases.jsx`, `frontend/src/services/testCaseService.js`
 - **What I changed / checked:** I added a Copy action to the Test Case list and connected it to Rubina's clone endpoint, which copies the selected case with its linked requirements and ordered steps.
 - **Mistake the AI made:** The first Test Case screen supported creation, requirement linking and ordered steps but did not expose the already-implemented backend clone action. I checked the course requirement again and added the missing user interface action.
+
+### 2026-12-14 · Sueda Yaşar · `feature/frontend-core`
+
+- **Tool:** GitHub Copilot and ChatGPT
+- **Task:** Integrate automatic requirement status calculation with the Requirements and Dashboard screens using real test execution results.
+- **Files:** `backend/src/routes/requirements.js`, `backend/tests/api/requirements.test.js`, `backend/tests/api/workflow.test.js`, `frontend/src/pages/Dashboard.jsx`, `frontend/src/pages/Requirements.jsx`, `frontend/src/pages/TestExecution.jsx`, `frontend/src/data/requirementStatuses.js`, `frontend/src/data/mockData.js`, `frontend/src/index.css`, `docs/API.md`.
+- **What I changed / checked:** I manually verified the complete requirement status transition from Waiting for tests to Failed and then Verified using a real backend connection and sample test execution results. I checked the linked test case count, verified requirement count and status distribution on the dashboard. The AI-assisted development session also reported 49 passing backend tests and successful frontend build and lint checks.
+- **Mistake the AI made:** The initial automated test attempt failed because the required PostgreSQL test database did not exist. The missing local test database was created before rerunning the tests.
+- **Limitations:** During manual integration testing, incorrect counters were identified on the Test Cases and Sprints screens. Sprint dates were also displayed in raw UTC format and were missing from the edit form. These issues were identified but not modified as part of this task. Production deployment has not yet been verified.

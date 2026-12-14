@@ -63,11 +63,20 @@ describe('requirements', () => {
     await pool.query("INSERT INTO test_steps (test_case_id, position, action) VALUES (1, 1, 'Open login page')");
 
     const res = await api().get(`/api/requirements/${req.id}`);
-    expect(res.body).toMatchObject({ key: 'REQ-1', acceptanceCriteriaCount: 1, testCaseCount: 1 });
+    expect(res.body).toMatchObject({
+      key: 'REQ-1',
+      acceptanceCriteriaCount: 1,
+      testCaseCount: 1,
+      status: 'waiting_for_tests',
+    });
     expect(res.body.acceptanceCriteria.map((c) => c.description)).toEqual(['Shows an error']);
     expect(res.body.testCases).toEqual([
       { id: 1, title: 'Login with valid user', archivedAt: null, stepCount: 1 },
     ]);
+
+    const list = await api().get(`/api/projects/${project.id}/requirements`);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({ id: req.id, status: 'waiting_for_tests' });
 
     const linked = await api().get(`/api/requirements/${req.id}/test-cases`);
     expect(linked.body).toHaveLength(1);
