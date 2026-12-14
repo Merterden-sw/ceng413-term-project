@@ -138,3 +138,21 @@ Template:
 - **Files:** `frontend/src/services/testCaseService.js`, `frontend/src/services/sprintService.js`
 - **What I changed / checked:** I identified that the project-level Test Case and Sprint list endpoints intentionally return lightweight records without nested steps or linked requirements. The frontend now fetches each detail record before rendering the list, so cards show their saved step and requirement counts. I also normalize API date values to `YYYY-MM-DD`, which makes both the list display and HTML date inputs work correctly. The frontend production build and Git whitespace validation passed.
 - **Mistake the AI made:** It first treated missing `stepCount` and `requirementCount` fields as an API mapping typo. Inspecting the real endpoint responses showed the counts were absent by design on list routes, so I changed the frontend data-loading strategy rather than inventing unavailable fields.
+
+## 2026-12-14 — Sueda Yaşar — Frontend Cleanup
+
+- **Branch:** feature/frontend-core
+- **AI Tool:** ChatGPT
+- **Task:** Final frontend review and code cleanup.
+- **Changes:** Fixed the missing Board page title in MainLayout.jsx.
+  Removed unused WorkspaceDataRepository.js and mockData.js files.
+- **Verification:** Production build passed. Lint completed with
+  0 errors and 11 existing warnings. Board and Dashboard pages
+  were manually tested using live backend data.
+- **Issue encountered:** The initial browser test returned a 502
+  error because the backend was not running. Starting the backend
+  resolved the issue.
+- **Limitations:** Existing React useEffect warnings remain.
+  Production deployment has not been verified.
+- **Mistake the AI made:** Initially suggested testing the frontend
+  without starting the backend, which resulted in a 502 error.
