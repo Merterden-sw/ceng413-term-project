@@ -4,6 +4,7 @@ import {
   CheckSquare,
   CircleHelp,
   ClipboardCheck,
+  Columns3,
   Clock3,
   FolderKanban,
   LayoutDashboard,
@@ -22,6 +23,7 @@ const navigationItems = [
   { label: 'Test Cases', path: '/test-cases', icon: CheckSquare },
   { label: 'Sprints', path: '/sprints', icon: Target },
   { label: 'Test Execution', path: '/test-execution', icon: ClipboardCheck },
+  { label: 'Sprint Board', path: '/board', icon: Columns3 },
   { label: 'History', path: '/history', icon: Clock3 },
 ]
 

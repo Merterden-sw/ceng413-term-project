@@ -20,6 +20,7 @@ const {
   archivedCondition, findProject, findEpic, findRequirement, ensureActive,
 } = require('../services/lookups');
 const { logActivity } = require('../services/activity');
+const { computeRequirementDerivedStatus } = require('../services/executions');
 
 const requirementSchema = {
   title: { type: 'string', required: true, maxLength: 200 },
@@ -39,7 +40,12 @@ const SELECT_REQUIREMENT = `
 
 async function loadRequirement(id) {
   const { rows } = await query(`${SELECT_REQUIREMENT} WHERE r.id = $1`, [id]);
-  return toCamel(rows[0]);
+  const requirement = toCamel(rows[0]);
+  const statusInfo = await computeRequirementDerivedStatus({ query }, id);
+  return {
+    ...requirement,
+    status: statusInfo.derived_status,
+  };
 }
 
 async function loadLinkedTestCases(requirementId) {
@@ -79,7 +85,16 @@ projectRequirements.get('/', async (req, res) => {
       + ` OR ('REQ-' || r.number) ILIKE $${params.length})`;
   }
   const { rows } = await query(`${SELECT_REQUIREMENT} WHERE ${where} ORDER BY r.number`, params);
-  res.json(rowsToCamel(rows));
+  const requirementsWithStatus = [];
+  for (const row of rows) {
+    const requirement = toCamel(row);
+    const statusInfo = await computeRequirementDerivedStatus({ query }, requirement.id);
+    requirementsWithStatus.push({
+      ...requirement,
+      status: statusInfo.derived_status,
+    });
+  }
+  res.json(requirementsWithStatus);
 });
 
 // ---- /api/epics/:epicId/requirements ----

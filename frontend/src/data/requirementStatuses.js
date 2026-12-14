@@ -1,15 +1,13 @@
 export const REQUIREMENT_STATUS = Object.freeze({
-  DRAFT: 'draft',
-  IN_REVIEW: 'in_review',
-  APPROVED: 'approved',
-  CHANGES_REQUESTED: 'changes_requested',
+  WAITING_FOR_TESTS: 'waiting_for_tests',
+  FAILED: 'failed',
+  VERIFIED: 'verified',
 })
 
 export const REQUIREMENT_STATUS_OPTIONS = Object.freeze([
-  { value: REQUIREMENT_STATUS.DRAFT, label: 'Draft' },
-  { value: REQUIREMENT_STATUS.IN_REVIEW, label: 'In review' },
-  { value: REQUIREMENT_STATUS.APPROVED, label: 'Approved' },
-  { value: REQUIREMENT_STATUS.CHANGES_REQUESTED, label: 'Changes requested' },
+  { value: REQUIREMENT_STATUS.WAITING_FOR_TESTS, label: 'Waiting for tests' },
+  { value: REQUIREMENT_STATUS.FAILED, label: 'Failed' },
+  { value: REQUIREMENT_STATUS.VERIFIED, label: 'Verified' },
 ])
 
 export const REQUIREMENT_STATUSES = Object.freeze(

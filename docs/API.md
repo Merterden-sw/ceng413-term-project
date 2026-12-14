@@ -91,7 +91,8 @@ List item:
   "number": 4, "key": "REQ-4",
   "title": "User can reset password", "description": "", "priority": "high",
   "archivedAt": null, "createdAt": "...", "updatedAt": "...",
-  "acceptanceCriteriaCount": 2, "testCaseCount": 1
+  "acceptanceCriteriaCount": 2, "testCaseCount": 1,
+  "status": "waiting_for_tests"
 }
 ```
 
@@ -108,8 +109,10 @@ List item:
 }
 ```
 
-> Requirement status (verified / failed / waiting for tests) is calculated by
-> Rubina's execution logic and will be added to these responses later.
+The `status` field is included in requirement list and detail responses. It is
+calculated by Rubina's existing execution logic and has one of these values:
+`waiting_for_tests`, `failed`, or `verified`. It is updated when test execution
+results change.
 
 ## Acceptance criteria
 
@@ -122,5 +125,44 @@ List item:
 
 ## Coming next (Rubina)
 
-Test cases, test steps, sprints, test execution, board and history. Tables are
-already in `backend/migrations/001_initial_schema.sql`.
+## Test Cases & Test Steps
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/projects/:projectId/test-cases` | list test cases for a project |
+| POST | `/api/projects/:projectId/test-cases` | `{ "title", "description"?, "preconditions"? }` → `201` |
+| GET | `/api/test-cases/:id` | returns test case details including `steps` |
+| POST | `/api/test-cases/:id/steps` | `{ "action", "expectedResult"?, "position"? }` → `201` |
+| POST | `/api/test-cases/:id/requirements` | `{ "requirementId" }` → `201` (same project only) |
+| POST | `/api/test-cases/:id/clone` | `{ "title"?, "description"?, "preconditions"? }` → `201` |
+
+## Sprints
+
+Sprint status values: `planned`, `active`, `completed`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/projects/:projectId/sprints` | list sprints for a project |
+| POST | `/api/projects/:projectId/sprints` | `{ "name", "goal"?, "status"?, "startDate"?, "endDate"? }` → `201` |
+| PATCH | `/api/sprints/:id` | update `name`, `goal`, `status`, `startDate`, `endDate` |
+| GET | `/api/sprints/:id/requirements` | list requirements assigned to the sprint |
+| POST | `/api/sprints/:id/requirements` | `{ "requirementId" }` → `201` (same project only) |
+| DELETE | `/api/sprints/:id/requirements/:requirementId` | remove requirement from sprint |
+
+## Test Execution
+
+Step result status values: `not_run`, `passed`, `failed`, `blocked`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/test-cases/:testCaseId/runs` | `{ "sprintId"?, "executedBy"? }` → `201` (initializes step results to `not_run`) |
+| GET | `/api/test-runs/:id` | returns run summary, `derived_status` and `step_results` |
+| PUT | `/api/test-runs/:id/results` | `{ "results": [{ "testStepId", "status", "actualResult"?, "evidencePath"? }] }` → updates run & derived requirement statuses |
+| PUT | `/api/test-runs/:id/steps/:stepId/result` | `{ "status", "actual_result"?, "evidence_path"? }` → updates single step, run & derived requirement statuses |
+
+## Sprint Board & Project History
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/sprints/:sprintId/board` | returns sprint requirements grouped by `waiting_for_tests`, `failed` and `verified` (`columns` and `requirements`) |
+| GET | `/api/projects/:projectId/history` | `?entity_type=`, `?limit=` → chronological activity log entries |

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   ArrowRight,
   CircleHelp,
@@ -27,7 +28,13 @@ function StatCard({ stat }) {
   )
 }
 
-function RequirementStatusNotice() {
+function RequirementStatusNotice({ statusCounts, total }) {
+  const statuses = [
+    { key: 'waiting_for_tests', label: 'Waiting for tests', count: statusCounts.waiting_for_tests },
+    { key: 'failed', label: 'Failed', count: statusCounts.failed },
+    { key: 'verified', label: 'Verified', count: statusCounts.verified },
+  ]
+
   return (
     <section className="panel status-panel" aria-labelledby="status-title">
       <div className="panel-heading">
@@ -39,12 +46,21 @@ function RequirementStatusNotice() {
           View all <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
-      <div className="status-unavailable">
-        <CircleHelp size={24} aria-hidden="true" />
-        <p>Requirement status is calculated from test execution and is not provided by the API yet.</p>
+      <div className="status-distribution">
+        {statuses.map((status) => {
+          const percentage = total === 0 ? 0 : Math.round((status.count / total) * 100)
+          return (
+            <div className="status-row" key={status.key}>
+              <span className={`status-dot status-dot--${status.key}`} />
+              <span className="status-label">{status.label}</span>
+              <strong>{status.count}</strong>
+              <span className="status-percentage">{percentage}%</span>
+            </div>
+          )
+        })}
       </div>
       <div className="status-footer">
-        <span>Status metrics will appear when execution results are available.</span>
+        <span>Calculated from test execution results</span>
       </div>
     </section>
   )
@@ -178,11 +194,20 @@ function Dashboard() {
     refreshWorkspaceData,
   } = useWorkspaceData()
 
+  useEffect(() => {
+    refreshWorkspaceData()
+  }, [refreshWorkspaceData])
+
   if (loading) return <ApiLoadingState message="Loading your dashboard..." />
   if (loadError) return <ApiErrorState error={loadError} onRetry={refreshWorkspaceData} />
 
   const activeProjects = projects.filter((project) => project.status === 'active')
   const activeRequirements = requirements.filter((requirement) => !requirement.isArchived)
+  const statusCounts = {
+    waiting_for_tests: activeRequirements.filter((requirement) => requirement.status === 'waiting_for_tests').length,
+    failed: activeRequirements.filter((requirement) => requirement.status === 'failed').length,
+    verified: activeRequirements.filter((requirement) => requirement.status === 'verified').length,
+  }
   const linkedTestCases = activeRequirements.reduce(
     (total, requirement) => total + (requirement.testCaseCount ?? 0),
     0,
@@ -211,8 +236,8 @@ function Dashboard() {
     },
     {
       label: 'Verified requirements',
-      value: '—',
-      note: 'Status data is not provided by the API yet',
+      value: statusCounts.verified,
+      note: 'Calculated from test execution',
       icon: CircleHelp,
       tone: 'green',
     },
@@ -237,7 +262,7 @@ function Dashboard() {
       </section>
 
       <div className="dashboard-grid">
-        <RequirementStatusNotice />
+        <RequirementStatusNotice statusCounts={statusCounts} total={activeRequirements.length} />
         <QuickActions />
       </div>
 
